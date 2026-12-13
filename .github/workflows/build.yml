@@ -1,0 +1,23 @@
+name: build-kroma-cam
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build virtual camera source + host
+        shell: cmd
+        run: build_native.bat
+      - name: Build installer
+        shell: cmd
+        run: build_installer.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KromaCam-Setup
+          path: app/dist/*.exe

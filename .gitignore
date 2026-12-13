@@ -1,0 +1,6 @@
+native/out/
+native/packages/
+native/nuget.exe
+app/native/
+app/dist/
+app/node_modules/

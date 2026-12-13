@@ -1,0 +1,3421 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KROMA CAM — Smart Camera Filter &amp; Background Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#09090c',
+              panel: '#121218',
+              card: '#1a1a23',
+              border: 'rgba(255,255,255,0.08)',
+              accent: '#e11d48',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      background-color: #09090c;
+      color: #f4f4f6;
+      font-family: 'Inter', system-ui, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    /* Custom sleek range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: #272734;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f43f5e;
+      border: 2px solid #fff;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f43f5e;
+      border: 2px solid #fff;
+      cursor: pointer;
+    }
+    .checkerboard-bg {
+      background-image:
+        linear-gradient(45deg, #1b1b24 25%, transparent 25%),
+        linear-gradient(-45deg, #1b1b24 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1b1b24 75%),
+        linear-gradient(-45deg, transparent 75%, #1b1b24 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      background-color: #111117;
+    }
+    .clean-mode header,
+    .clean-mode aside,
+    .clean-mode #viewportFooter,
+    .clean-mode #floatingControls {
+      display: none !important;
+    }
+    .clean-mode main {
+      padding: 0 !important;
+      max-width: 100vw !important;
+      height: 100vh !important;
+    }
+    .clean-mode #stageWrapper {
+      border-radius: 0 !important;
+      border: none !important;
+      height: 100vh !important;
+    }
+    /* Subtle scrollbar for inspector */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a2a38; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3c3c50; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#09090c] text-zinc-100 selection:bg-rose-500/30">
+
+  <!-- Top Studio Toolbar -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#0d0d12]/90 backdrop-blur-md">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-600 to-rose-900 flex items-center justify-center shadow-lg shadow-rose-900/40 shrink-0">
+          <i data-lucide="aperture" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="leading-tight truncate">
+          <div class="flex items-center gap-2">
+            <span class="font-bold tracking-tight text-sm sm:text-base text-white">KROMA CAM</span>
+            <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30">PLUGIN v2.4</span>
+          </div>
+          <p class="text-[11px] text-zinc-400 hidden md:block">Real-Time Smart Camera &amp; Creative Filter Studio</p>
+        </div>
+      </div>
+
+      <!-- Input Source Switcher -->
+      <div class="flex items-center bg-[#16161f] p-1 rounded-lg border border-white/10">
+        <button id="srcDemoBtn" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 bg-rose-600 text-white shadow-sm">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Demo</span>
+        </button>
+        <button id="srcWebcamBtn" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 text-zinc-400 hover:text-white">
+          <i data-lucide="video" class="w-3.5 h-3.5"></i>
+          <span>Webcam</span>
+        </button>
+        <button id="srcUploadBtn" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 text-zinc-400 hover:text-white">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Upload</span>
+        </button>
+        <input id="mediaUploadInput" type="file" accept="video/*,image/*" class="hidden" />
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#14141c] border border-white/5 font-mono text-[11px] text-zinc-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="liveDot"></span>
+          <span id="fpsReadout">60 FPS</span>
+          <span class="text-zinc-600">|</span>
+          <span id="resReadout">960×540</span>
+        </div>
+        <button id="snapshotBtn" title="Save PNG Snapshot" class="px-2.5 py-1.5 rounded-lg bg-[#1a1a24] hover:bg-[#242433] border border-white/10 text-xs font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="camera" class="w-3.5 h-3.5 text-zinc-200"></i>
+          <span class="hidden sm:inline">Snap</span>
+        </button>
+        <button id="recordBtn" title="Record WebM Video" class="px-2.5 py-1.5 rounded-lg bg-[#1a1a24] hover:bg-[#242433] border border-white/10 text-xs font-medium flex items-center gap-1.5 transition">
+          <span id="recIndicator" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          <span id="recLabel" class="hidden sm:inline">Rec</span>
+        </button>
+        <button id="liveOutBtn" title="Open a clean output window (no UI) to capture in OBS Virtual Camera" class="px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-xs font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="radio" class="w-3.5 h-3.5 text-rose-300"></i>
+          <span id="liveOutLabel" class="hidden md:inline">Live Out</span>
+        </button>
+        <button id="cleanModeBtn" title="OBS Clean Output Mode (Press Esc to exit)" class="px-2.5 py-1.5 rounded-lg bg-[#1a1a24] hover:bg-[#242433] border border-white/10 text-xs font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-zinc-200"></i>
+          <span class="hidden md:inline">OBS View</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Exit Clean Mode Floating Pill (visible only in clean mode) -->
+  <button id="exitCleanBtn" class="hidden fixed top-4 right-4 z-50 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black text-xs font-medium text-white border border-white/20 backdrop-blur-md flex items-center gap-1.5 shadow-xl">
+    <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i>
+    Exit OBS View (Esc)
+  </button>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 flex flex-col lg:flex-row gap-4 lg:gap-5">
+
+    <!-- Left/Center: Live Camera Stage -->
+    <section class="flex-1 flex flex-col gap-3 min-w-0">
+      <div id="stageWrapper" class="relative w-full aspect-video rounded-2xl overflow-hidden border border-white/10 checkerboard-bg shadow-2xl shadow-black/60 flex items-center justify-center group">
+        <canvas id="outputCanvas" class="w-full h-full object-contain block cursor-crosshair"></canvas>
+
+        <!-- Top-Left Live Status Overlay -->
+        <div id="floatingControls" class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+          <div class="flex items-center gap-2 pointer-events-auto">
+            <span id="activeFilterBadge" class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono font-medium text-rose-300 uppercase tracking-wider">
+              STRING ART • PORTAL
+            </span>
+            <span id="bgStatusBadge" class="hidden px-2.5 py-1 rounded-full bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-[11px] font-mono font-medium text-emerald-300">
+              BG HIDDEN
+            </span>
+            <span id="gestureStatusBadge" class="hidden px-2.5 py-1 rounded-full bg-sky-500/20 backdrop-blur-md border border-sky-400/35 text-[11px] font-mono font-medium text-sky-300">
+              HAND GESTURES ON
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 pointer-events-auto">
+            <button id="quickBypassBtn" title="Toggle Filter On/Off (Space)" class="px-2.5 py-1 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white flex items-center gap-1.5 transition">
+              <span id="bypassDot" class="w-2 h-2 rounded-full bg-rose-500"></span>
+              <span id="bypassText">FX Active</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Center Floating Quick Bar -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 shadow-xl opacity-95 transition whitespace-nowrap max-w-[95%] overflow-x-auto">
+          <button id="quickPortalBtn" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-rose-600 text-white transition flex items-center gap-1">
+            <i data-lucide="circle-dot" class="w-3 h-3"></i>
+            <span>Portal Ring</span>
+          </button>
+          <button id="quickFullBtn" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-300 hover:text-white transition flex items-center gap-1">
+            <i data-lucide="scan" class="w-3 h-3"></i>
+            <span>Full Frame</span>
+          </button>
+          <div class="w-px h-4 bg-white/15 mx-0.5"></div>
+          <button id="quickBgToggleBtn" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-200 hover:text-white hover:bg-white/10 transition flex items-center gap-1.5">
+            <i data-lucide="eye-off" class="w-3 h-3 text-emerald-400"></i>
+            <span id="quickBgLabel">Hide BG</span>
+          </button>
+          <div class="w-px h-4 bg-white/15 mx-0.5"></div>
+          <button id="quickGestureBtn" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-200 hover:text-white hover:bg-white/10 transition flex items-center gap-1.5">
+            <i data-lucide="hand" class="w-3 h-3 text-sky-400"></i>
+            <span id="quickGestureLabel">Gestures</span>
+          </button>
+          <div class="w-px h-4 bg-white/15 mx-0.5 hidden sm:block"></div>
+          <button id="quickMirrorBtn" title="Mirror Feed" class="hidden sm:flex px-2 py-1 rounded-full text-[11px] font-medium text-zinc-300 hover:text-white hover:bg-white/10 transition items-center gap-1">
+            <i data-lucide="flip-horizontal-2" class="w-3 h-3"></i>
+            <span>Mirror</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TouchDesigner-style Transport / Hint Footer -->
+      <div id="viewportFooter" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#121218] border border-white/10 text-xs text-zinc-400">
+        <div class="flex items-center gap-3 font-mono text-[11px]">
+          <span class="text-zinc-300">FRAME <span id="frameCounter" class="text-rose-400">00001</span></span>
+          <span class="text-zinc-600">|</span>
+          <span id="sourceStatusText">Source: Interactive Studio Demo</span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] text-zinc-400">
+          <span class="hidden sm:inline">Drag portal ring to move • Scroll to resize</span>
+          <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] text-zinc-300">Space</span>
+          <span>Toggle FX</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Studio Inspector Controls -->
+    <aside class="w-full lg:w-[360px] xl:w-[385px] shrink-0 flex flex-col gap-3.5">
+
+      <!-- 1. Filter Presets -->
+      <div class="rounded-2xl bg-[#121218] border border-white/10 p-3.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5 text-rose-400"></i>
+            Camera Filters
+          </h2>
+          <span class="text-[11px] font-mono text-zinc-500">14 MODES</span>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-3 gap-2" id="filterGrid">
+          <button data-filter="stringart" class="filter-card group relative p-2.5 rounded-xl border border-rose-500 bg-rose-500/15 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-rose-600/30 border border-rose-500/40 flex items-center justify-center text-rose-300">
+              <i data-lucide="orbit" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-white leading-tight">String Art</div>
+              <div class="text-[10px] text-rose-200/70">Crimson Loom</div>
+            </div>
+          </button>
+
+          <button data-filter="retro" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300">
+              <i data-lucide="tv" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Retro VHS</div>
+              <div class="text-[10px] text-zinc-400">CRT &amp; Glitch</div>
+            </div>
+          </button>
+
+          <button data-filter="8bit" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-500/30 flex items-center justify-center text-violet-300">
+              <i data-lucide="gamepad-2" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">8-Bit</div>
+              <div class="text-[10px] text-zinc-400">Dither Pixel</div>
+            </div>
+          </button>
+
+          <button data-filter="minecraft" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
+              <i data-lucide="box" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Minecraft</div>
+              <div class="text-[10px] text-zinc-400">Voxel Blocks</div>
+            </div>
+          </button>
+
+          <button data-filter="ascii" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-300">
+              <i data-lucide="terminal" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">ASCII</div>
+              <div class="text-[10px] text-zinc-400">Code Matrix</div>
+            </div>
+          </button>
+
+          <button data-filter="thermal" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-300">
+              <i data-lucide="flame" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Thermal</div>
+              <div class="text-[10px] text-zinc-400">IR Heatmap</div>
+            </div>
+          </button>
+
+          <button data-filter="comic" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-yellow-500/20 border border-yellow-500/30 flex items-center justify-center text-yellow-300">
+              <i data-lucide="book-open" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Comic</div>
+              <div class="text-[10px] text-zinc-400">Ink &amp; Dots</div>
+            </div>
+          </button>
+
+          <button data-filter="glitch" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-fuchsia-500/20 border border-fuchsia-500/30 flex items-center justify-center text-fuchsia-300">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Cyber Glitch</div>
+              <div class="text-[10px] text-zinc-400">Datamosh</div>
+            </div>
+          </button>
+
+          <button data-filter="sketch" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-stone-400/20 border border-stone-400/30 flex items-center justify-center text-stone-200">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Sketch</div>
+              <div class="text-[10px] text-zinc-400">Charcoal Ink</div>
+            </div>
+          </button>
+
+          <button data-filter="kaleido" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-300">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Kaleido</div>
+              <div class="text-[10px] text-zinc-400">Polar Mirror</div>
+            </div>
+          </button>
+
+          <button data-filter="neon" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-pink-500/20 border border-pink-500/30 flex items-center justify-center text-pink-300">
+              <i data-lucide="activity" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Neon Edge</div>
+              <div class="text-[10px] text-zinc-400">Sobel Glow</div>
+            </div>
+          </button>
+
+          <button data-filter="popart" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-lime-500/20 border border-lime-500/30 flex items-center justify-center text-lime-300">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Pop-Art</div>
+              <div class="text-[10px] text-zinc-400">Warhol 4×</div>
+            </div>
+          </button>
+
+          <button data-filter="halftone" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-amber-300/20 border border-amber-300/30 flex items-center justify-center text-amber-200">
+              <i data-lucide="circle-dot" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Halftone</div>
+              <div class="text-[10px] text-zinc-400">Dot Print</div>
+            </div>
+          </button>
+
+          <button data-filter="clean" class="filter-card group relative p-2.5 rounded-xl border border-white/10 bg-[#181822] hover:border-white/25 text-left transition flex flex-col gap-1.5">
+            <div class="w-7 h-7 rounded-lg bg-zinc-500/20 border border-zinc-500/30 flex items-center justify-center text-zinc-300">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-zinc-100 leading-tight">Clean</div>
+              <div class="text-[10px] text-zinc-400">Raw Feed</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Smart Background Hide / Show Engine -->
+      <div class="rounded-2xl bg-[#121218] border border-white/10 p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-3.5 h-3.5 text-emerald-400"></i>
+            Background Control
+          </h2>
+          <div class="flex items-center bg-[#1a1a24] p-0.5 rounded-lg border border-white/10">
+            <button id="bgShowBtn" class="px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-700 text-white transition">Show</button>
+            <button id="bgHideBtn" class="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white transition">Hide BG</button>
+            <button id="bgCloakBtn" title="Thumbs Up Cloak: Remove person & keep only background" class="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white transition">Cloak &#x1F44D;</button>
+          </div>
+        </div>
+
+        <div id="bgOptionsPanel" class="space-y-3 pt-1">
+          <!-- Fill Type -->
+          <div>
+            <div class="text-[11px] text-zinc-400 mb-1.5">When Hidden, Replace Background With:</div>
+            <div class="grid grid-cols-5 gap-1.5" id="bgModeGroup">
+              <button data-bgmode="blur" class="bg-mode-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 transition">Blur</button>
+              <button data-bgmode="black" class="bg-mode-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300 hover:text-white transition">Dark</button>
+              <button data-bgmode="green" class="bg-mode-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300 hover:text-white transition">Green</button>
+              <button data-bgmode="transparent" class="bg-mode-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300 hover:text-white transition">Alpha</button>
+              <button data-bgmode="gradient" class="bg-mode-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300 hover:text-white transition">Studio</button>
+            </div>
+          </div>
+
+          <!-- Sensitivity Slider -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Matte Sensitivity</span>
+              <span id="bgThreshVal" class="font-mono text-zinc-300">34</span>
+            </div>
+            <input id="bgThreshSlider" type="range" min="10" max="90" value="34" />
+          </div>
+
+          <!-- Clean Plate Calibration for Webcam -->
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <button id="captureBgBtn" class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#1c1c28] hover:bg-[#252536] border border-white/10 text-[11px] font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="scan-line" class="w-3.5 h-3.5 text-emerald-400"></i>
+              Capture Clean BG Plate
+            </button>
+            <button id="clearBgPlateBtn" title="Reset to Auto Portrait Matte" class="py-1.5 px-2.5 rounded-lg bg-[#1c1c28] hover:bg-[#252536] border border-white/10 text-[11px] text-zinc-400 hover:text-white transition">
+              Auto
+            </button>
+          </div>
+          <p id="bgCalibrationHint" class="text-[10px] text-zinc-500 leading-snug">
+            Auto foreground matte active. For webcam perfection, step out for 1s and click Capture Clean BG Plate.
+          </p>
+        </div>
+      </div>
+
+      <!-- 2.5 Hand Gesture Control -->
+      <div class="rounded-2xl bg-[#121218] border border-white/10 p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <i data-lucide="hand" class="w-3.5 h-3.5 text-sky-400"></i>
+            Hand Gesture Control
+          </h2>
+          <div class="flex items-center bg-[#1a1a24] p-0.5 rounded-lg border border-white/10">
+            <button id="gestureOffBtn" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-zinc-700 text-white transition">Off</button>
+            <button id="gestureOnBtn" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white transition">Active</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#181822] border border-white/5 text-[11px]">
+          <span class="text-zinc-400">Tracker</span>
+          <span id="gestureLiveStatus" class="font-mono text-zinc-300">Standby</span>
+        </div>
+
+        <div class="space-y-1.5 text-[11px]">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-zinc-300">&#x1F918; Rock-On → Toggle FX On/Off</span>
+            <input id="gestRockToggle" type="checkbox" checked class="accent-sky-500 w-4 h-4 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-zinc-300">&#x1F90F; Pinch &amp; Drag → Resize Frame</span>
+            <input id="gestResizeToggle" type="checkbox" checked class="accent-sky-500 w-4 h-4 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-zinc-300">&#x270C; Peace Sign → Next Filter</span>
+            <input id="gestCycleToggle" type="checkbox" checked class="accent-sky-500 w-4 h-4 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-zinc-300">&#x1F44D; / &#x1F44E; Thumbs Up/Down → Cloak BG</span>
+            <input id="gestThumbCloakToggle" type="checkbox" checked class="accent-sky-500 w-4 h-4 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-zinc-300">Show Hand Skeleton &amp; Hold Ring</span>
+            <input id="gestOverlayToggle" type="checkbox" checked class="accent-sky-500 w-4 h-4 cursor-pointer" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+          <button id="testRockBtn" class="py-1.5 px-2 rounded-lg bg-[#1c1c28] hover:bg-[#252536] border border-white/10 text-[11px] font-medium text-rose-300 transition">&#x1F918; Toggle FX</button>
+          <button id="testCycleBtn" class="py-1.5 px-2 rounded-lg bg-[#1c1c28] hover:bg-[#252536] border border-white/10 text-[11px] font-medium text-sky-300 transition">&#x270C; Next Filter</button>
+          <button id="testThumbUpBtn" class="py-1.5 px-2 rounded-lg bg-[#1c1c28] hover:bg-[#252536] border border-white/10 text-[11px] font-medium text-emerald-300 transition">&#x1F44D; Cloak ON</button>
+          <button id="testThumbDownBtn" class="py-1.5 px-2 rounded-lg bg-[#1c1c28] hover:bg-[#252536] border border-white/10 text-[11px] font-medium text-zinc-200 transition">&#x1F44E; Cloak OFF</button>
+        </div>
+        <button id="demoAutoGestureBtn" class="w-full py-1.5 px-2.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 transition" title="Animate hands in Demo Mode to pinch-resize & cycle">
+          Demo Auto Gestures: ON
+        </button>
+      </div>
+
+      <!-- 3. Dynamic Filter Parameters -->
+      <div class="rounded-2xl bg-[#121218] border border-white/10 p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <i data-lucide="sliders" class="w-3.5 h-3.5 text-rose-400"></i>
+            <span id="paramTitle">String Art Settings</span>
+          </h2>
+          <button id="resetParamsBtn" class="text-[11px] text-zinc-400 hover:text-white transition">Reset</button>
+        </div>
+
+        <!-- Portal Size (shown when Portal Ring active) -->
+        <div id="portalSizeControl" class="space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-zinc-400">Portal Ring Radius</span>
+            <span id="portalRadiusVal" class="font-mono text-zinc-300">38%</span>
+          </div>
+          <input id="portalRadiusSlider" type="range" min="18" max="50" value="38" />
+        </div>
+
+        <!-- String Art Controls -->
+        <div id="params-stringart" class="filter-params space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Thread Density</span>
+              <span id="saDensityVal" class="font-mono text-zinc-300">680</span>
+            </div>
+            <input id="saDensitySlider" type="range" min="180" max="1100" step="20" value="680" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Silhouette Contrast</span>
+              <span id="saContrastVal" class="font-mono text-zinc-300">1.45</span>
+            </div>
+            <input id="saContrastSlider" type="range" min="0.8" max="2.4" step="0.05" value="1.45" />
+          </div>
+          <div>
+            <div class="text-[11px] text-zinc-400 mb-1.5">Thread Ink Theme</div>
+            <div class="grid grid-cols-4 gap-1.5" id="saThemeGroup">
+              <button data-satheme="crimson" class="sa-theme-btn py-1.5 rounded-lg text-[11px] font-medium border border-rose-500 bg-rose-500/20 text-rose-200">Crimson</button>
+              <button data-satheme="ink" class="sa-theme-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300">Noir Ink</button>
+              <button data-satheme="cyber" class="sa-theme-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300">Cyber</button>
+              <button data-satheme="gold" class="sa-theme-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300">Gold</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Retro VHS Controls -->
+        <div id="params-retro" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">RGB Chromatic Shift</span>
+              <span id="retroShiftVal" class="font-mono text-zinc-300">6px</span>
+            </div>
+            <input id="retroShiftSlider" type="range" min="0" max="16" value="6" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Scanlines &amp; Grain</span>
+              <span id="retroGrainVal" class="font-mono text-zinc-300">55%</span>
+            </div>
+            <input id="retroGrainSlider" type="range" min="0" max="100" value="55" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">VHS Timestamp OSD</span>
+            <input id="retroOsdToggle" type="checkbox" checked class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- 8-Bit Controls -->
+        <div id="params-8bit" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Pixel Block Size</span>
+              <span id="bitSizeVal" class="font-mono text-zinc-300">8px</span>
+            </div>
+            <input id="bitSizeSlider" type="range" min="4" max="20" step="2" value="8" />
+          </div>
+          <div>
+            <div class="text-[11px] text-zinc-400 mb-1.5">Color Palette</div>
+            <div class="grid grid-cols-2 gap-1.5" id="bitPaletteGroup">
+              <button data-pal="pico8" class="bit-pal-btn py-1.5 rounded-lg text-[11px] font-medium border border-violet-500 bg-violet-500/20 text-violet-200">PICO-8</button>
+              <button data-pal="gameboy" class="bit-pal-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300">GameBoy</button>
+              <button data-pal="nes" class="bit-pal-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300">NES Classic</button>
+              <button data-pal="synth" class="bit-pal-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300">Synthwave</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Bayer 4×4 Dithering</span>
+            <input id="bitDitherToggle" type="checkbox" checked class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Minecraft Controls -->
+        <div id="params-minecraft" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Voxel Block Size</span>
+              <span id="mcSizeVal" class="font-mono text-zinc-300">18px</span>
+            </div>
+            <input id="mcSizeSlider" type="range" min="10" max="32" step="2" value="18" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">3D Bevel &amp; Block Grid</span>
+            <input id="mcBevelToggle" type="checkbox" checked class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- ASCII Controls -->
+        <div id="params-ascii" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Character Size</span>
+              <span id="asciiSizeVal" class="font-mono text-zinc-300">10px</span>
+            </div>
+            <input id="asciiSizeSlider" type="range" min="7" max="16" value="10" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Full Color Characters</span>
+            <input id="asciiColorToggle" type="checkbox" checked class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Thermal Controls -->
+        <div id="params-thermal" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Heat Contrast</span>
+              <span id="thermalGainVal" class="font-mono text-zinc-300">1.25</span>
+            </div>
+            <input id="thermalGainSlider" type="range" min="0.7" max="2.0" step="0.05" value="1.25" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Neon Cyber Thermal</span>
+            <input id="thermalNeonToggle" type="checkbox" class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Comic Controls -->
+        <div id="params-comic" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Ink Outline Threshold</span>
+              <span id="comicEdgeVal" class="font-mono text-zinc-300">42</span>
+            </div>
+            <input id="comicEdgeSlider" type="range" min="18" max="90" value="42" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Halftone Comic Dots</span>
+            <input id="comicDotsToggle" type="checkbox" checked class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Cyber Glitch Controls -->
+        <div id="params-glitch" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Glitch Intensity</span>
+              <span id="glitchAmtVal" class="font-mono text-zinc-300">65%</span>
+            </div>
+            <input id="glitchAmtSlider" type="range" min="10" max="100" value="65" />
+          </div>
+        </div>
+
+        <!-- Sketch Controls -->
+        <div id="params-sketch" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Pencil Darkness</span>
+              <span id="sketchDarkVal" class="font-mono text-zinc-300">1.4</span>
+            </div>
+            <input id="sketchDarkSlider" type="range" min="0.8" max="2.4" step="0.1" value="1.4" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Invert Chalkboard Mode</span>
+            <input id="sketchInvertToggle" type="checkbox" class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Kaleidoscope Controls -->
+        <div id="params-kaleido" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Mirror Wedges</span>
+              <span id="kaleidoWedgesVal" class="font-mono text-zinc-300">8</span>
+            </div>
+            <input id="kaleidoWedgesSlider" type="range" min="4" max="16" step="2" value="8" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Hypnotic Slow Spin</span>
+            <input id="kaleidoSpinToggle" type="checkbox" checked class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Neon Cyber-Edge Controls -->
+        <div id="params-neon" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Edge Glow Gain</span>
+              <span id="neonGainVal" class="font-mono text-zinc-300">2.2</span>
+            </div>
+            <input id="neonGainSlider" type="range" min="1.0" max="4.0" step="0.2" value="2.2" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Additive Bloom Pass</span>
+            <input id="neonBloomToggle" type="checkbox" checked class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Pop-Art Warhol Controls -->
+        <div id="params-popart" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Screenprint Contrast</span>
+              <span id="popContrastVal" class="font-mono text-zinc-300">1.35</span>
+            </div>
+            <input id="popContrastSlider" type="range" min="0.8" max="2.2" step="0.05" value="1.35" />
+          </div>
+        </div>
+
+        <!-- Halftone Print Controls -->
+        <div id="params-halftone" class="filter-params hidden space-y-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Dot Cell Size</span>
+              <span id="halftoneSizeVal" class="font-mono text-zinc-300">8px</span>
+            </div>
+            <input id="halftoneSizeSlider" type="range" min="6" max="14" step="2" value="8" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-zinc-400">Color Ink Dots</span>
+            <input id="halftoneColorToggle" type="checkbox" class="accent-rose-500 w-4 h-4 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Clean Controls -->
+        <div id="params-clean" class="filter-params hidden">
+          <p class="text-[11px] text-zinc-400 leading-relaxed">
+            Raw camera pass-through with optional Background Control still active. Great for comparing before/after or using KROMA CAM purely as a virtual background studio.
+          </p>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-16 opacity-0 pointer-events-none transition-all duration-300 px-4 py-2.5 rounded-xl bg-[#181824] border border-white/15 shadow-2xl text-xs font-medium text-white flex items-center gap-2">
+    <i data-lucide="info" class="w-4 h-4 text-rose-400"></i>
+    <span id="toastMsg">Ready</span>
+  </div>
+
+  <!-- Hidden media elements -->
+  <video id="webcamVideo" autoplay playsinline muted class="hidden"></video>
+  <video id="uploadedVideo" loop playsinline muted class="hidden"></video>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // STATE & CONFIG
+      // =========================================================================
+      const W = 960;
+      const H = 540;
+
+      const state = {
+        source: 'demo', // 'demo' | 'webcam' | 'upload-video' | 'upload-image'
+        filter: 'stringart', // 'stringart' | 'retro' | '8bit' | 'minecraft' | 'ascii' | 'clean'
+        fxEnabled: true,
+        regionMode: 'portal', // 'portal' | 'full'
+        mirror: true,
+        portal: {
+          x: 0.5, // normalized 0..1
+          y: 0.5,
+          r: 0.38, // fraction of H
+          dragging: false
+        },
+        bg: {
+          hidden: false,
+          cloak: false, // Vulcan salute: remove person completely & keep only clean background
+          mode: 'blur', // 'blur' | 'black' | 'green' | 'transparent' | 'gradient'
+          threshold: 34,
+          hasCleanPlate: false,
+          cleanPlateData: null
+        },
+        gesture: {
+          enabled: false,
+          rockEnabled: true,
+          resizeEnabled: true,
+          cycleEnabled: true,
+          thumbCloakEnabled: true,
+          showOverlay: true,
+          demoAuto: true,
+          handsReady: false,
+          handsBusy: false,
+          lastDetectTime: 0,
+          landmarks: [],
+          // Anti-collision temporal state machine (hysteresis + lockout + dwell + velocity gate)
+          mode: 'NEUTRAL', // 'NEUTRAL' | 'PINCH_ACTIVE' | 'POST_PINCH_LOCKOUT'
+          lockoutUntil: 0,
+          pinchConfirmFrames: 0,
+          pinchLostAt: 0,
+          dwellPose: null,
+          dwellFrames: 0,
+          dwellTarget: 4, // ~260ms at 15Hz MediaPipe rate
+          dwellPt: { x: 0.5, y: 0.5 },
+          armed: true,
+          lastWrist: null,
+          lastWristTime: 0,
+          lastTriggerTime: 0,
+          pinchDrag: {
+            active: false,
+            twoHand: false,
+            startDist: 0,
+            startRadius: 0.38,
+            px: 0.5,
+            py: 0.5,
+            px2: 0.5,
+            py2: 0.5
+          },
+          pulseAlpha: 0,
+          pulseX: 0.5,
+          pulseY: 0.5,
+          pulseColor: '244, 63, 94',
+          demoHandL: { x: 0.32, y: 0.5, pinching: false },
+          demoHandR: { x: 0.68, y: 0.5, pinching: false },
+          demoLastCycle: -1
+        },
+        params: {
+          saDensity: 680,
+          saContrast: 1.45,
+          saTheme: 'crimson',
+          retroShift: 6,
+          retroGrain: 55,
+          retroOsd: true,
+          bitSize: 8,
+          bitPalette: 'pico8',
+          bitDither: true,
+          mcSize: 18,
+          mcBevel: true,
+          asciiSize: 10,
+          asciiColor: true,
+          thermalGain: 1.25,
+          thermalNeon: false,
+          comicEdge: 42,
+          comicDots: true,
+          glitchAmt: 65,
+          sketchDark: 1.4,
+          sketchInvert: false,
+          kaleidoWedges: 8,
+          kaleidoSpin: true,
+          neonGain: 2.2,
+          neonBloom: true,
+          popContrast: 1.35,
+          halftoneSize: 8,
+          halftoneColor: false
+        },
+        recording: false,
+        frameCount: 0,
+        lastFpsTime: performance.now(),
+        fpsFrames: 0,
+        fps: 60
+      };
+
+      // DOM refs
+      const outputCanvas = document.getElementById('outputCanvas');
+      const outCtx = outputCanvas.getContext('2d', { willReadFrequently: true });
+      outputCanvas.width = W;
+      outputCanvas.height = H;
+
+      // Offscreen canvases
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = W;
+      srcCanvas.height = H;
+      const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+
+      const compCanvas = document.createElement('canvas');
+      compCanvas.width = W;
+      compCanvas.height = H;
+      const compCtx = compCanvas.getContext('2d', { willReadFrequently: true });
+
+      const fxCanvas = document.createElement('canvas');
+      fxCanvas.width = W;
+      fxCanvas.height = H;
+      const fxCtx = fxCanvas.getContext('2d', { willReadFrequently: true });
+
+      const blurCanvas = document.createElement('canvas');
+      blurCanvas.width = 240;
+      blurCanvas.height = 135;
+      const blurCtx = blurCanvas.getContext('2d');
+
+      // Small analysis canvas for String Art & Background Matte
+      const SA_GRID = 84;
+      const saCanvas = document.createElement('canvas');
+      saCanvas.width = SA_GRID;
+      saCanvas.height = SA_GRID;
+      const saCtx = saCanvas.getContext('2d', { willReadFrequently: true });
+
+      const BG_W = 160;
+      const BG_H = 90;
+      const bgSmallCanvas = document.createElement('canvas');
+      bgSmallCanvas.width = BG_W;
+      bgSmallCanvas.height = BG_H;
+      const bgSmallCtx = bgSmallCanvas.getContext('2d', { willReadFrequently: true });
+
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = BG_W;
+      maskCanvas.height = BG_H;
+      const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+
+      // Full-res clean background plate for Cloak Mode (with multi-frame median capture)
+      const cleanPlateCanvas = document.createElement('canvas');
+      cleanPlateCanvas.width = W;
+      cleanPlateCanvas.height = H;
+      const cleanPlateCtx = cleanPlateCanvas.getContext('2d', { willReadFrequently: true });
+
+      // Pre-allocated zero-GC scratch canvases & typed array buffers (OSS Canvas2D Optimization)
+      const HW = 480, HH = 270;
+      const work480 = document.createElement('canvas');
+      work480.width = HW; work480.height = HH;
+      const work480Ctx = work480.getContext('2d', { willReadFrequently: true });
+      const work480OutImg = work480Ctx.createImageData(HW, HH);
+      const work480Out32 = new Uint32Array(work480OutImg.data.buffer);
+      const luma480 = new Uint8Array(HW * HH);
+
+      const work960OutImg = fxCtx.createImageData(W, H);
+      const bloomCanvas = document.createElement('canvas');
+      bloomCanvas.width = 240; bloomCanvas.height = 135;
+      const bloomCtx = bloomCanvas.getContext('2d');
+
+      const gridCanvas = document.createElement('canvas');
+      const gridCtx = gridCanvas.getContext('2d', { willReadFrequently: true });
+
+      // Precomputed Kaleidoscope Polar-Mirror LUT (Int32Array)
+      let kaleidoLut = new Int32Array(HW * HH);
+      let kaleidoBuiltWedges = -1;
+      function buildKaleidoLUT(wedges) {
+        if (kaleidoBuiltWedges === wedges) return;
+        kaleidoBuiltWedges = wedges;
+        const cx = HW * 0.5, cy = HH * 0.5;
+        const alpha = (Math.PI * 2) / wedges;
+        const halfA = alpha * 0.5;
+        for (let y = 0; y < HH; y++) {
+          const dy = y - cy;
+          for (let x = 0; x < HW; x++) {
+            const dx = x - cx;
+            const r = Math.hypot(dx, dy);
+            let theta = Math.atan2(dy, dx);
+            if (theta < 0) theta += Math.PI * 2;
+            let a = theta % alpha;
+            if (a > halfA) a = alpha - a;
+            const sx = Math.max(0, Math.min(HW - 1, Math.round(cx + Math.cos(a) * r)));
+            const sy = Math.max(0, Math.min(HH - 1, Math.round(cy + Math.sin(a) * r)));
+            kaleidoLut[y * HW + x] = sy * HW + sx;
+          }
+        }
+      }
+      buildKaleidoLUT(8);
+
+      // Precomputed Neon Cyber-Edge 256-entry Uint32Array LUT (ABGR little-endian)
+      const packABGR = (r, g, b) => (255 << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+      const NEON_LUT = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const v = i / 255;
+        let r = 0, g = 0, b = 0;
+        if (v < 0.15) { r = 4; g = 3; b = 12; }
+        else if (v < 0.45) { const t = (v - 0.15) / 0.3; r = 36 + t * 219; g = t * 15; b = 70 + t * 85; }
+        else if (v < 0.78) { const t = (v - 0.45) / 0.33; r = 255 - t * 220; g = 15 + t * 230; b = 155 + t * 100; }
+        else { const t = (v - 0.78) / 0.22; r = 35 + t * 220; g = 245 + t * 10; b = 255; }
+        NEON_LUT[i] = packABGR(r, g, b);
+      }
+
+      // Precomputed Pop-Art Warhol 4-Panel Uint32Array LUTs
+      const POP_LUTS = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+      const POP_STOPS = [
+        [[20, 12, 72], [236, 28, 128], [254, 232, 42]],   // Indigo / Hot Pink / Yellow
+        [[10, 56, 68], [244, 63, 94], [248, 250, 252]],   // Teal / Coral / White
+        [[46, 16, 101], [249, 115, 22], [163, 230, 53]],  // Purple / Orange / Lime
+        [[127, 29, 29], [6, 182, 212], [253, 224, 71]]    // Crimson / Cyan / Gold
+      ];
+      function buildPopLuts(contrast) {
+        for (let p = 0; p < 4; p++) {
+          const [c0, c1, c2] = POP_STOPS[p];
+          for (let i = 0; i < 256; i++) {
+            const v = Math.max(0, Math.min(1, ((i / 255) - 0.5) * contrast + 0.5));
+            const col = v < 0.36 ? c0 : (v < 0.68 ? c1 : c2);
+            POP_LUTS[p][i] = packABGR(col[0], col[1], col[2]);
+          }
+        }
+      }
+      buildPopLuts(1.35);
+
+      // Pre-rendered 16-level Halftone Dot Sprite Atlas (zero per-cell arc() calls!)
+      const halftoneAtlas = document.createElement('canvas');
+      let halftoneBuiltSize = -1;
+      function buildHalftoneAtlas(cell) {
+        if (halftoneBuiltSize === cell) return;
+        halftoneBuiltSize = cell;
+        halftoneAtlas.width = cell * 16;
+        halftoneAtlas.height = cell;
+        const hctx = halftoneAtlas.getContext('2d');
+        hctx.clearRect(0, 0, halftoneAtlas.width, cell);
+        hctx.fillStyle = '#141218';
+        for (let lvl = 1; lvl < 16; lvl++) {
+          const r = (lvl / 15) * (cell * 0.48);
+          hctx.beginPath();
+          hctx.arc(lvl * cell + cell * 0.5, cell * 0.5, r, 0, Math.PI * 2);
+          hctx.fill();
+        }
+      }
+      buildHalftoneAtlas(8);
+
+      const webcamVideo = document.getElementById('webcamVideo');
+      const uploadedVideo = document.getElementById('uploadedVideo');
+      let uploadedImage = null;
+      let webcamStream = null;
+      let mediaRecorder = null;
+      let recordedChunks = [];
+
+      // =========================================================================
+      // TOAST HELPER
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastMsg').textContent = msg;
+        toast.classList.remove('translate-y-16', 'opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('translate-y-16', 'opacity-0');
+        }, 2800);
+      }
+
+      // =========================================================================
+      // PRECOMPUTE STRING ART CHORDS (FAST REAL-TIME LOOM)
+      // =========================================================================
+      const NUM_PINS = 144;
+      const pinCos = new Float32Array(NUM_PINS);
+      const pinSin = new Float32Array(NUM_PINS);
+      for (let i = 0; i < NUM_PINS; i++) {
+        const a = (i / NUM_PINS) * Math.PI * 2;
+        pinCos[i] = Math.cos(a);
+        pinSin[i] = Math.sin(a);
+      }
+
+      // Build ~1600 chords spanning all angles including dense center-crossing chords
+      const CHORD_SAMPLES = 11;
+      const chords = [];
+      const minGap = 12;
+      for (let i = 0; i < NUM_PINS; i++) {
+        // Uniformly cover spans from minGap up to full diameter (NUM_PINS / 2)
+        for (let step = 0; step < 12; step++) {
+          const frac = (step + ((i * 37) % 11) / 11) / 12;
+          const span = Math.floor(minGap + frac * (NUM_PINS - 2 * minGap));
+          const j = (i + span) % NUM_PINS;
+          if (j <= i) continue;
+          const x1 = pinCos[i], y1 = pinSin[i];
+          const x2 = pinCos[j], y2 = pinSin[j];
+          const sampleIdx = new Uint16Array(CHORD_SAMPLES);
+          for (let s = 0; s < CHORD_SAMPLES; s++) {
+            const t = (s + 0.5) / CHORD_SAMPLES;
+            const nx = x1 + (x2 - x1) * t;
+            const ny = y1 + (y2 - y1) * t;
+            const gx = Math.max(0, Math.min(SA_GRID - 1, Math.floor((nx * 0.5 + 0.5) * SA_GRID)));
+            const gy = Math.max(0, Math.min(SA_GRID - 1, Math.floor((ny * 0.5 + 0.5) * SA_GRID)));
+            sampleIdx[s] = gy * SA_GRID + gx;
+          }
+          chords.push({ i, j, sampleIdx, score: 0 });
+        }
+      }
+
+      const SA_THEMES = {
+        crimson: {
+          bgInner: '#f3e7ea',
+          bgOuter: '#dec6cd',
+          light: 'rgba(175, 22, 56, 0.16)',
+          mid: 'rgba(148, 12, 42, 0.34)',
+          dark: 'rgba(96, 4, 24, 0.58)',
+          ring: 'rgba(255, 255, 255, 0.92)'
+        },
+        ink: {
+          bgInner: '#f2f1ed',
+          bgOuter: '#dbd8cf',
+          light: 'rgba(30, 30, 36, 0.15)',
+          mid: 'rgba(18, 18, 22, 0.32)',
+          dark: 'rgba(5, 5, 8, 0.58)',
+          ring: 'rgba(255, 255, 255, 0.9)'
+        },
+        cyber: {
+          bgInner: '#09121e',
+          bgOuter: '#050811',
+          light: 'rgba(34, 211, 238, 0.16)',
+          mid: 'rgba(244, 63, 94, 0.32)',
+          dark: 'rgba(56, 189, 248, 0.55)',
+          ring: 'rgba(34, 211, 238, 0.92)'
+        },
+        gold: {
+          bgInner: '#1a1510',
+          bgOuter: '#0d0a07',
+          light: 'rgba(245, 158, 11, 0.15)',
+          mid: 'rgba(251, 191, 36, 0.32)',
+          dark: 'rgba(254, 240, 138, 0.55)',
+          ring: 'rgba(251, 191, 36, 0.9)'
+        }
+      };
+
+      // =========================================================================
+      // PRECOMPUTE MINECRAFT VOXEL BLOCK TEXTURES (16x16 PROCEDURAL TILES)
+      // =========================================================================
+      const MC_BLOCKS = [
+        { name: 'obsidian',    rgb: [20, 18, 30],    style: 'speckle' },
+        { name: 'deepslate',   rgb: [52, 54, 62],    style: 'stone' },
+        { name: 'spruce',      rgb: [88, 60, 38],    style: 'planks' },
+        { name: 'dirt',        rgb: [122, 85, 58],   style: 'speckle' },
+        { name: 'oak',         rgb: [164, 132, 84],  style: 'planks' },
+        { name: 'birch',       rgb: [210, 196, 152], style: 'planks' },
+        { name: 'sand',        rgb: [218, 206, 158], style: 'speckle' },
+        { name: 'quartz',      rgb: [236, 232, 224], style: 'brick' },
+        { name: 'cobble',      rgb: [124, 124, 128], style: 'stone' },
+        { name: 'stone',       rgb: [152, 154, 158], style: 'stone' },
+        { name: 'grass',       rgb: [96, 148, 62],   style: 'speckle' },
+        { name: 'emerald',     rgb: [46, 182, 102],  style: 'ore' },
+        { name: 'terracotta',  rgb: [168, 92, 68],   style: 'brick' },
+        { name: 'redstone',    rgb: [176, 42, 42],   style: 'ore' },
+        { name: 'netherbrick', rgb: [72, 34, 42],    style: 'brick' },
+        { name: 'gold',        rgb: [232, 194, 58],  style: 'ore' },
+        { name: 'diamond',     rgb: [82, 208, 212],  style: 'ore' },
+        { name: 'lapis',       rgb: [46, 86, 166],   style: 'speckle' },
+        { name: 'pinkwool',    rgb: [216, 134, 158], style: 'wool' },
+        { name: 'peach',       rgb: [214, 164, 132], style: 'wool' }
+      ];
+
+      function buildMinecraftTiles() {
+        MC_BLOCKS.forEach((b, idx) => {
+          const c = document.createElement('canvas');
+          c.width = 16;
+          c.height = 16;
+          const g = c.getContext('2d');
+          const [r, gr, bl] = b.rgb;
+          // Deterministic micro-texture noise
+          let seed = (idx + 1) * 9301;
+          const rand = () => {
+            seed = (seed * 49297 + 233280) % 233280;
+            return seed / 233280;
+          };
+          for (let y = 0; y < 16; y += 2) {
+            for (let x = 0; x < 16; x += 2) {
+              let delta = (rand() - 0.5) * 28;
+              if (b.style === 'planks' && y % 4 === 0) delta -= 22;
+              if (b.style === 'brick' && (y % 8 === 0 || (x + (y % 16 === 0 ? 0 : 4)) % 8 === 0)) delta -= 26;
+              if (b.style === 'ore' && rand() > 0.82) delta += 55;
+              if (b.style === 'wool') delta *= 0.45;
+              const nr = Math.max(0, Math.min(255, Math.round(r + delta)));
+              const ng = Math.max(0, Math.min(255, Math.round(gr + delta)));
+              const nb = Math.max(0, Math.min(255, Math.round(bl + delta)));
+              g.fillStyle = `rgb(${nr},${ng},${nb})`;
+              g.fillRect(x, y, 2, 2);
+            }
+          }
+          // Subtle Minecraft tile bevel
+          g.fillStyle = 'rgba(255,255,255,0.16)';
+          g.fillRect(0, 0, 16, 1);
+          g.fillRect(0, 0, 1, 16);
+          g.fillStyle = 'rgba(0,0,0,0.22)';
+          g.fillRect(0, 15, 16, 1);
+          g.fillRect(15, 0, 1, 16);
+          b.tile = c;
+        });
+      }
+      buildMinecraftTiles();
+
+      // =========================================================================
+      // 8-BIT PALETTES & BAYER MATRIX
+      // =========================================================================
+      const BIT_PALETTES = {
+        pico8: [
+          [0,0,0],[29,43,83],[126,37,83],[0,135,81],
+          [171,82,54],[95,87,79],[194,195,199],[255,241,232],
+          [255,0,77],[255,163,0],[255,236,39],[0,228,54],
+          [41,173,255],[131,118,156],[255,119,168],[255,204,170]
+        ],
+        gameboy: [
+          [15,56,15],[48,98,48],[139,172,15],[155,188,15]
+        ],
+        nes: [
+          [12,12,12],[60,60,60],[124,124,124],[248,248,248],
+          [168,16,0],[248,56,0],[248,184,0],[0,168,0],
+          [0,120,248],[60,188,252],[148,0,132],[248,120,248],
+          [248,216,120],[172,124,0],[80,48,0],[248,184,248]
+        ],
+        synth: [
+          [12,6,28],[42,14,72],[104,22,124],[216,38,136],
+          [255,96,158],[255,196,108],[40,218,242],[18,92,158]
+        ]
+      };
+
+      const BAYER4 = [
+        [0, 8, 2, 10],
+        [12, 4, 14, 6],
+        [3, 11, 1, 9],
+        [15, 7, 13, 5]
+      ];
+
+      // =========================================================================
+      // SYNTHETIC STUDIO DEMO FEED (SO CANVAS IS INSTANTLY ALIVE & TESTABLE)
+      // =========================================================================
+      function renderDemoRoomBackground(ctx) {
+        // Warm dimly lit bedroom/studio wall (similar vibe to uploaded video)
+        const wallGrad = ctx.createLinearGradient(0, 0, W, H);
+        wallGrad.addColorStop(0, '#3a3028');
+        wallGrad.addColorStop(0.55, '#59483b');
+        wallGrad.addColorStop(1, '#2a221d');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Background doorway / shelf on left
+        ctx.fillStyle = '#181412';
+        ctx.fillRect(70, 140, 175, 400);
+        ctx.fillStyle = '#241e1a';
+        ctx.fillRect(85, 160, 145, 380);
+
+        // Warm bedside lamp on right
+        const lampGlow = ctx.createRadialGradient(825, 315, 12, 825, 315, 220);
+        lampGlow.addColorStop(0, 'rgba(255, 224, 168, 0.82)');
+        lampGlow.addColorStop(0.35, 'rgba(255, 185, 110, 0.28)');
+        lampGlow.addColorStop(1, 'rgba(255, 160, 90, 0)');
+        ctx.fillStyle = lampGlow;
+        ctx.fillRect(580, 90, 380, 440);
+
+        // Lamp shade & stand
+        ctx.fillStyle = '#f5dfb8';
+        ctx.beginPath();
+        ctx.moveTo(800, 290);
+        ctx.lineTo(850, 290);
+        ctx.lineTo(862, 340);
+        ctx.lineTo(788, 340);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#3c3129';
+        ctx.fillRect(820, 340, 10, 85);
+        ctx.fillStyle = '#28201b';
+        ctx.fillRect(760, 425, 130, 115);
+
+        // Subtle framed picture on wall
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(640, 130, 105, 135);
+      }
+
+      function renderDemoPerson(ctx, t) {
+        const swayX = Math.sin(t * 0.9) * 18;
+        const bobY = Math.cos(t * 1.4) * 6;
+        const cx = W * 0.5 + swayX;
+        const cy = H * 0.52 + bobY;
+
+        ctx.save();
+        // Shoulders & denim jacket
+        const jacketGrad = ctx.createLinearGradient(cx - 180, cy + 50, cx + 180, H);
+        jacketGrad.addColorStop(0, '#1e2736');
+        jacketGrad.addColorStop(0.5, '#141a24');
+        jacketGrad.addColorStop(1, '#0c1018');
+        ctx.fillStyle = jacketGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 210, H + 10);
+        ctx.quadraticCurveTo(cx - 190, cy + 85, cx - 75, cy + 62);
+        ctx.lineTo(cx + 75, cy + 62);
+        ctx.quadraticCurveTo(cx + 190, cy + 85, cx + 210, H + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Inner hoodie collar
+        ctx.fillStyle = '#0d0e13';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 72, 68, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Neck
+        ctx.fillStyle = '#c49378';
+        ctx.fillRect(cx - 26, cy + 18, 52, 56);
+
+        // Head
+        const faceGrad = ctx.createRadialGradient(cx - 14, cy - 42, 12, cx, cy - 30, 96);
+        faceGrad.addColorStop(0, '#e5b99e');
+        faceGrad.addColorStop(0.7, '#c79276');
+        faceGrad.addColorStop(1, '#986951');
+        ctx.fillStyle = faceGrad;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 34, 68, 86, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hair (dark swept silhouette)
+        ctx.fillStyle = '#111116';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 72, 74, 58, 0, Math.PI, Math.PI * 2);
+        ctx.lineTo(cx + 70, cy - 42);
+        ctx.quadraticCurveTo(cx + 35, cy - 75, cx - 10, cy - 68);
+        ctx.quadraticCurveTo(cx - 48, cy - 62, cx - 70, cy - 38);
+        ctx.closePath();
+        ctx.fill();
+
+        // Eyes & Brows
+        ctx.fillStyle = '#191414';
+        ctx.fillRect(cx - 34, cy - 46, 22, 5);
+        ctx.fillRect(cx + 12, cy - 46, 22, 5);
+        ctx.beginPath();
+        ctx.ellipse(cx - 23, cy - 30, 7, 4.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 23, cy - 30, 7, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nose & Mouth shading
+        ctx.fillStyle = 'rgba(95, 55, 42, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 8, 9, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#7e483c';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 12, 14, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        // Animated raised hands (echoing the gesture in the uploaded video!)
+        let lx, ly, rx, ry, pinching = false;
+        if (state.gesture.enabled && state.gesture.demoAuto) {
+          // Demo pinch-and-drag resizing with both hands
+          const spread = 140 + Math.sin(t * 1.1) * 90;
+          lx = cx - spread;
+          rx = cx + spread;
+          ly = cy - 8 + Math.sin(t * 1.5) * 14;
+          ry = cy - 8 + Math.cos(t * 1.5) * 14;
+          pinching = state.gesture.resizeEnabled;
+          if (state.gesture.resizeEnabled) {
+            const normDist = (rx - lx) / W;
+            const targetR = Math.max(0.18, Math.min(0.50, normDist * 0.78));
+            applyGestureRadius(targetR);
+          }
+        } else {
+          const waveL = Math.sin(t * 1.8) * 28;
+          const waveR = Math.cos(t * 1.6) * 24;
+          lx = cx - 165 + waveL * 0.4;
+          ly = cy - 10 + waveL;
+          rx = cx + 165 - waveR * 0.4;
+          ry = cy + 5 + waveR;
+        }
+        state.gesture.demoHandL = { x: lx / W, y: ly / H, pinching: false };
+        state.gesture.demoHandR = { x: rx / W, y: ry / H, pinching };
+        drawDemoHand(ctx, lx, ly, -0.25, false);
+        drawDemoHand(ctx, rx, ry, 0.25, pinching);
+
+        ctx.restore();
+      }
+
+      function drawDemoHand(ctx, x, y, rot, isPinching) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.fillStyle = '#d3a184';
+        // Palm
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 26, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Fingers
+        const fingers = isPinching ? [
+          [-18, -22, -0.25, 24],
+          [-6, -34, -0.05, 30],
+          [6, -34, 0.08, 30],
+          [14, -18, 0.55, 24],
+          [18, -12, -0.25, 22]
+        ] : [
+          [-22, -26, -0.35, 28],
+          [-10, -40, -0.1, 34],
+          [4, -42, 0.05, 36],
+          [18, -34, 0.22, 30],
+          [28, -8, 0.75, 24]
+        ];
+        fingers.forEach(([fx, fy, a, len]) => {
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.roundRect(-5, -len * 0.5, 10, len, 5);
+          ctx.fill();
+          ctx.restore();
+        });
+        ctx.restore();
+      }
+
+      // Pre-capture clean plate for Demo Mode so Hide BG works instantly with surgical precision
+      let demoCleanPlateData = null;
+      function initDemoCleanPlate() {
+        renderDemoRoomBackground(cleanPlateCtx);
+        bgSmallCtx.drawImage(cleanPlateCanvas, 0, 0, BG_W, BG_H);
+        demoCleanPlateData = new Uint8ClampedArray(bgSmallCtx.getImageData(0, 0, BG_W, BG_H).data);
+      }
+      initDemoCleanPlate();
+
+      // =========================================================================
+      // BACKGROUND HIDE / SHOW COMPOSITING ENGINE
+      // =========================================================================
+      function compositeBackground(t) {
+        // Vulcan Salute Cloak Mode: Remove the person completely and show ONLY the clean background!
+        if (state.bg.cloak) {
+          compCtx.clearRect(0, 0, W, H);
+          if (state.source === 'demo') {
+            renderDemoRoomBackground(compCtx);
+            return;
+          }
+          if (state.bg.hasCleanPlate) {
+            compCtx.drawImage(cleanPlateCanvas, 0, 0, W, H);
+            return;
+          }
+          // Fallback if webcam user hasn't captured a clean plate yet:
+          // erase center portrait matte and smoothly fill with blurred edge background
+          blurCtx.filter = 'blur(18px)';
+          blurCtx.drawImage(srcCanvas, 0, 0, blurCanvas.width, blurCanvas.height);
+          blurCtx.filter = 'none';
+          compCtx.drawImage(srcCanvas, 0, 0, W, H);
+          compCtx.save();
+          const cloakGrad = compCtx.createRadialGradient(W * 0.5, H * 0.56, H * 0.12, W * 0.5, H * 0.56, H * 0.55);
+          cloakGrad.addColorStop(0, 'rgba(0,0,0,1)');
+          cloakGrad.addColorStop(0.7, 'rgba(0,0,0,0.88)');
+          cloakGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          // Softly blend blurred room background over person silhouette
+          fxCtx.clearRect(0, 0, W, H);
+          fxCtx.drawImage(blurCanvas, 0, 0, W, H);
+          fxCtx.globalCompositeOperation = 'destination-in';
+          fxCtx.fillStyle = cloakGrad;
+          fxCtx.fillRect(0, 0, W, H);
+          fxCtx.globalCompositeOperation = 'source-over';
+          compCtx.drawImage(fxCanvas, 0, 0, W, H);
+          compCtx.restore();
+          return;
+        }
+
+        if (!state.bg.hidden) {
+          compCtx.clearRect(0, 0, W, H);
+          compCtx.drawImage(srcCanvas, 0, 0, W, H);
+          return;
+        }
+
+        // Compute foreground matte at BG_W x BG_H
+        bgSmallCtx.drawImage(srcCanvas, 0, 0, BG_W, BG_H);
+        const cur = bgSmallCtx.getImageData(0, 0, BG_W, BG_H).data;
+        const maskImg = maskCtx.createImageData(BG_W, BG_H);
+        const mdata = maskImg.data;
+        const thresh = state.bg.threshold;
+        const feather = 18;
+
+        const refPlate = state.bg.hasCleanPlate
+          ? state.bg.cleanPlateData
+          : (state.source === 'demo' ? demoCleanPlateData : null);
+
+        if (refPlate) {
+          // Clean plate perceptual difference matte
+          for (let i = 0; i < cur.length; i += 4) {
+            const dr = cur[i] - refPlate[i];
+            const dg = cur[i + 1] - refPlate[i + 1];
+            const db = cur[i + 2] - refPlate[i + 2];
+            const dist = Math.sqrt(dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11);
+            let alpha = 0;
+            if (dist > thresh + feather) alpha = 255;
+            else if (dist > thresh) alpha = Math.round(((dist - thresh) / feather) * 255);
+            mdata[i] = 255;
+            mdata[i + 1] = 255;
+            mdata[i + 2] = 255;
+            mdata[i + 3] = alpha;
+          }
+        } else {
+          // Auto Portrait Matte (border color estimation + center-weighted portrait prior)
+          let br = 0, bg = 0, bb = 0, bCount = 0;
+          for (let x = 0; x < BG_W; x++) {
+            const idx1 = x * 4;
+            const idx2 = ((BG_H - 1) * BG_W + x) * 4;
+            br += cur[idx1] + cur[idx2];
+            bg += cur[idx1 + 1] + cur[idx2 + 1];
+            bb += cur[idx1 + 2] + cur[idx2 + 2];
+            bCount += 2;
+          }
+          br /= bCount; bg /= bCount; bb /= bCount;
+
+          for (let y = 0; y < BG_H; y++) {
+            for (let x = 0; x < BG_W; x++) {
+              const i = (y * BG_W + x) * 4;
+              const dr = cur[i] - br;
+              const dg = cur[i + 1] - bg;
+              const db = cur[i + 2] - bb;
+              const colorDist = Math.sqrt(dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11);
+              // Portrait elliptical prior (stronger in center/lower-center)
+              const nx = (x / BG_W - 0.5) / 0.34;
+              const ny = (y / BG_H - 0.58) / 0.55;
+              const ellipse = nx * nx + ny * ny;
+              const priorBoost = Math.max(0, (1.15 - ellipse) * 26);
+              const score = colorDist + priorBoost;
+              let alpha = 0;
+              if (score > thresh + feather) alpha = 255;
+              else if (score > thresh) alpha = Math.round(((score - thresh) / feather) * 255);
+              mdata[i] = 255;
+              mdata[i + 1] = 255;
+              mdata[i + 2] = 255;
+              mdata[i + 3] = alpha;
+            }
+          }
+        }
+
+        maskCtx.putImageData(maskImg, 0, 0);
+
+        // Draw background replacement layer onto compCanvas
+        compCtx.clearRect(0, 0, W, H);
+        if (state.bg.mode === 'black') {
+          compCtx.fillStyle = '#09090d';
+          compCtx.fillRect(0, 0, W, H);
+        } else if (state.bg.mode === 'green') {
+          compCtx.fillStyle = '#00b140';
+          compCtx.fillRect(0, 0, W, H);
+        } else if (state.bg.mode === 'gradient') {
+          const g = compCtx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, '#1e1b4b');
+          g.addColorStop(0.5, '#3b0764');
+          g.addColorStop(1, '#881337');
+          compCtx.fillStyle = g;
+          compCtx.fillRect(0, 0, W, H);
+        } else if (state.bg.mode === 'blur') {
+          blurCtx.filter = 'blur(8px)';
+          blurCtx.drawImage(srcCanvas, 0, 0, blurCanvas.width, blurCanvas.height);
+          blurCtx.filter = 'none';
+          compCtx.drawImage(blurCanvas, 0, 0, W, H);
+        }
+        // Note: if mode === 'transparent', leave compCtx background transparent!
+
+        // Cut out foreground using smooth scaled mask on fxCanvas temporarily
+        fxCtx.clearRect(0, 0, W, H);
+        fxCtx.save();
+        fxCtx.filter = 'blur(2.5px)';
+        fxCtx.drawImage(maskCanvas, 0, 0, W, H);
+        fxCtx.filter = 'none';
+        fxCtx.globalCompositeOperation = 'source-in';
+        fxCtx.drawImage(srcCanvas, 0, 0, W, H);
+        fxCtx.restore();
+
+        // Composite masked foreground over chosen background
+        compCtx.drawImage(fxCanvas, 0, 0, W, H);
+      }
+
+      // =========================================================================
+      // FILTER 1: CRIMSON STRING ART (BANKAI MINAZUKI STYLE)
+      // =========================================================================
+      function renderStringArt(targetCtx, cx, cy, radius) {
+        const theme = SA_THEMES[state.params.saTheme] || SA_THEMES.crimson;
+        const sx = Math.max(0, Math.min(W - 1, cx - radius));
+        const sy = Math.max(0, Math.min(H - 1, cy - radius));
+        const sw = Math.min(W - sx, radius * 2);
+        const sh = Math.min(H - sy, radius * 2);
+
+        // Downsample region into SA_GRID x SA_GRID
+        saCtx.fillStyle = '#ffffff';
+        saCtx.fillRect(0, 0, SA_GRID, SA_GRID);
+        saCtx.drawImage(compCanvas, sx, sy, sw, sh, 0, 0, SA_GRID, SA_GRID);
+        const img = saCtx.getImageData(0, 0, SA_GRID, SA_GRID).data;
+
+        const luma = new Float32Array(SA_GRID * SA_GRID);
+        const darkness = new Float32Array(SA_GRID * SA_GRID);
+        const contrast = state.params.saContrast;
+        for (let i = 0, p = 0; i < img.length; i += 4, p++) {
+          const alpha = img[i + 3] / 255;
+          luma[p] = alpha < 0.2 ? 1.0 : (0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2]) / 255;
+        }
+        // Combine darkness + local edge energy so face, hair, eyes, and hands pop sharply
+        for (let y = 0; y < SA_GRID; y++) {
+          for (let x = 0; x < SA_GRID; x++) {
+            const p = y * SA_GRID + x;
+            const lum = luma[p];
+            let edge = 0;
+            if (x > 0 && x < SA_GRID - 1 && y > 0 && y < SA_GRID - 1) {
+              const gx = Math.abs(luma[p + 1] - luma[p - 1]);
+              const gy = Math.abs(luma[p + SA_GRID] - luma[p - SA_GRID]);
+              edge = Math.min(1, (gx + gy) * 2.2);
+            }
+            let d = (1.0 - lum) * 0.85 + edge * 0.45;
+            d = Math.max(0, Math.min(1, (d - 0.22) * contrast + 0.32));
+            darkness[p] = d;
+          }
+        }
+
+        // Score every chord (favor chords passing through dark silhouette & high-edge features)
+        for (let c = 0; c < chords.length; c++) {
+          const ch = chords[c];
+          const idx = ch.sampleIdx;
+          let sum = 0;
+          for (let s = 0; s < CHORD_SAMPLES; s++) {
+            sum += darkness[idx[s]];
+          }
+          ch.score = sum / CHORD_SAMPLES;
+        }
+
+        // Sort top chords by darkness score
+        const sorted = chords.slice().sort((a, b) => b.score - a.score);
+        const count = Math.min(sorted.length, state.params.saDensity);
+
+        // Draw circular backdrop
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+        targetCtx.clip();
+
+        const bgGrad = targetCtx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius);
+        bgGrad.addColorStop(0, theme.bgInner);
+        bgGrad.addColorStop(1, theme.bgOuter);
+        targetCtx.fillStyle = bgGrad;
+        targetCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+        // Subtle monochromatic silhouette undertone beneath the woven threads (Bankai Minazuki depth)
+        targetCtx.save();
+        targetCtx.globalAlpha = 0.28;
+        targetCtx.filter = 'grayscale(100%) contrast(165%)';
+        targetCtx.drawImage(compCanvas, sx, sy, sw, sh, cx - radius, cy - radius, radius * 2, radius * 2);
+        targetCtx.filter = 'none';
+        targetCtx.globalCompositeOperation = 'multiply';
+        targetCtx.fillStyle = state.params.saTheme === 'crimson' ? '#a61436' : (state.params.saTheme === 'cyber' ? '#0891b2' : (state.params.saTheme === 'gold' ? '#b45309' : '#27272a'));
+        targetCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+        targetCtx.restore();
+
+        // Pass 1: Background weave (light fine threads)
+        targetCtx.lineWidth = 0.65;
+        targetCtx.strokeStyle = theme.light;
+        targetCtx.beginPath();
+        for (let k = Math.floor(count * 0.55); k < count; k++) {
+          const ch = sorted[k];
+          if (ch.score < 0.18) break;
+          targetCtx.moveTo(cx + pinCos[ch.i] * radius, cy + pinSin[ch.i] * radius);
+          targetCtx.lineTo(cx + pinCos[ch.j] * radius, cy + pinSin[ch.j] * radius);
+        }
+        targetCtx.stroke();
+
+        // Pass 2: Mid-tone silhouette threads
+        targetCtx.lineWidth = 0.85;
+        targetCtx.strokeStyle = theme.mid;
+        targetCtx.beginPath();
+        for (let k = Math.floor(count * 0.22); k < Math.floor(count * 0.55); k++) {
+          const ch = sorted[k];
+          if (ch.score < 0.22) break;
+          targetCtx.moveTo(cx + pinCos[ch.i] * radius, cy + pinSin[ch.i] * radius);
+          targetCtx.lineTo(cx + pinCos[ch.j] * radius, cy + pinSin[ch.j] * radius);
+        }
+        targetCtx.stroke();
+
+        // Pass 3: Deepest focal crimson threads (face, shoulders, hands)
+        targetCtx.lineWidth = 1.05;
+        targetCtx.strokeStyle = theme.dark;
+        targetCtx.beginPath();
+        for (let k = 0; k < Math.floor(count * 0.22); k++) {
+          const ch = sorted[k];
+          if (ch.score < 0.28) break;
+          targetCtx.moveTo(cx + pinCos[ch.i] * radius, cy + pinSin[ch.i] * radius);
+          targetCtx.lineTo(cx + pinCos[ch.j] * radius, cy + pinSin[ch.j] * radius);
+        }
+        targetCtx.stroke();
+
+        // Subtle inner shadow around rim for depth
+        const rimGrad = targetCtx.createRadialGradient(cx, cy, radius * 0.82, cx, cy, radius);
+        rimGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        rimGrad.addColorStop(1, 'rgba(60, 0, 18, 0.22)');
+        targetCtx.fillStyle = rimGrad;
+        targetCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+        targetCtx.restore();
+      }
+
+      // =========================================================================
+      // FILTER 2: RETRO VHS / CRT
+      // =========================================================================
+      function renderRetroVHS(targetCtx, t) {
+        const srcImg = compCtx.getImageData(0, 0, W, H);
+        const s = srcImg.data;
+        const outImg = work960OutImg;
+        const d = outImg.data;
+        const shift = state.params.retroShift;
+        const grainAmt = state.params.retroGrain * 0.45;
+        const scanAlpha = 0.22 * (state.params.retroGrain / 100);
+        const glitchY = Math.floor(((t * 95) % (H + 140)) - 70);
+
+        for (let y = 0; y < H; y++) {
+          const isGlitchBand = Math.abs(y - glitchY) < 9;
+          const rowJitter = isGlitchBand ? Math.round(Math.sin(y * 1.9 + t * 40) * (shift + 6)) : 0;
+          const scanMult = (y % 3 === 0) ? (1 - scanAlpha) : 1;
+
+          for (let x = 0; x < W; x++) {
+            const i = (y * W + x) * 4;
+            const a = s[i + 3];
+            if (a === 0) {
+              d[i + 3] = 0;
+              continue;
+            }
+            const rx = Math.max(0, Math.min(W - 1, x - shift + rowJitter));
+            const bx = Math.max(0, Math.min(W - 1, x + shift + rowJitter));
+            const gx = Math.max(0, Math.min(W - 1, x + rowJitter));
+
+            let r = s[(y * W + rx) * 4];
+            let g = s[(y * W + gx) * 4 + 1];
+            let b = s[(y * W + bx) * 4 + 2];
+
+            // Warm vintage Kodak/VHS tone & lifted blacks
+            r = Math.min(255, r * 1.08 + 14);
+            g = Math.min(255, g * 1.01 + 8);
+            b = Math.min(255, b * 0.88 + 16);
+
+            // Analog noise
+            if (grainAmt > 1) {
+              const n = (((x * 374761393 + y * 668265263 + state.frameCount * 1442695041) & 255) / 255 - 0.5) * grainAmt;
+              r += n; g += n; b += n;
+            }
+
+            d[i] = Math.max(0, Math.min(255, r * scanMult));
+            d[i + 1] = Math.max(0, Math.min(255, g * scanMult));
+            d[i + 2] = Math.max(0, Math.min(255, b * scanMult));
+            d[i + 3] = a;
+          }
+        }
+        targetCtx.putImageData(outImg, 0, 0);
+
+        // Vignette
+        const vig = targetCtx.createRadialGradient(W * 0.5, H * 0.5, H * 0.35, W * 0.5, H * 0.5, W * 0.65);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.48)');
+        targetCtx.fillStyle = vig;
+        targetCtx.fillRect(0, 0, W, H);
+
+        // VHS OSD
+        if (state.params.retroOsd) {
+          targetCtx.save();
+          targetCtx.font = '600 18px "JetBrains Mono", monospace';
+          targetCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          targetCtx.shadowColor = 'rgba(0,0,0,0.8)';
+          targetCtx.shadowBlur = 4;
+          targetCtx.fillText('PLAY \u25B6', 32, 48);
+          const now = new Date();
+          const ts = now.toTimeString().slice(0, 8);
+          targetCtx.fillText(`SP  ${ts}`, 32, H - 30);
+          targetCtx.restore();
+        }
+      }
+
+      // =========================================================================
+      // FILTER 3: 8-BIT PIXEL + BAYER DITHERING
+      // =========================================================================
+      function render8Bit(targetCtx) {
+        const size = state.params.bitSize;
+        const cols = Math.ceil(W / size);
+        const rows = Math.ceil(H / size);
+        const palette = BIT_PALETTES[state.params.bitPalette] || BIT_PALETTES.pico8;
+        const dither = state.params.bitDither;
+
+        // Reuse persistent gridCanvas (zero per-frame GC allocation)
+        if (gridCanvas.width !== cols || gridCanvas.height !== rows) {
+          gridCanvas.width = cols; gridCanvas.height = rows;
+        }
+        const tmp = gridCanvas;
+        const tctx = gridCtx;
+        tctx.drawImage(compCanvas, 0, 0, cols, rows);
+        const data = tctx.getImageData(0, 0, cols, rows).data;
+
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const i = (y * cols + x) * 4;
+            if (data[i + 3] < 40) {
+              data[i + 3] = 0;
+              continue;
+            }
+            const bayerOffset = dither ? ((BAYER4[y & 3][x & 3] / 16) - 0.5) * 46 : 0;
+            const r = data[i] + bayerOffset;
+            const g = data[i + 1] + bayerOffset;
+            const b = data[i + 2] + bayerOffset;
+
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            for (let p = 0; p < palette.length; p++) {
+              const dr = r - palette[p][0];
+              const dg = g - palette[p][1];
+              const db = b - palette[p][2];
+              const dist = dr * dr + dg * dg + db * db;
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = p;
+              }
+            }
+            data[i] = palette[bestIdx][0];
+            data[i + 1] = palette[bestIdx][1];
+            data[i + 2] = palette[bestIdx][2];
+            data[i + 3] = 255;
+          }
+        }
+        tctx.putImageData(new ImageData(data, cols, rows), 0, 0);
+
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(tmp, 0, 0, W, H);
+        targetCtx.imageSmoothingEnabled = true;
+      }
+
+      // =========================================================================
+      // FILTER 4: MINECRAFT VOXEL BLOCKS
+      // =========================================================================
+      function renderMinecraft(targetCtx) {
+        const size = state.params.mcSize;
+        const cols = Math.ceil(W / size);
+        const rows = Math.ceil(H / size);
+        const bevel = state.params.mcBevel;
+
+        if (gridCanvas.width !== cols || gridCanvas.height !== rows) {
+          gridCanvas.width = cols; gridCanvas.height = rows;
+        }
+        gridCtx.drawImage(compCanvas, 0, 0, cols, rows);
+        const data = gridCtx.getImageData(0, 0, cols, rows).data;
+
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.imageSmoothingEnabled = false;
+
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const i = (y * cols + x) * 4;
+            if (data[i + 3] < 40) continue;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+
+            let best = MC_BLOCKS[0];
+            let bestDist = Infinity;
+            for (let k = 0; k < MC_BLOCKS.length; k++) {
+              const br = MC_BLOCKS[k].rgb;
+              const dr = r - br[0];
+              const dg = g - br[1];
+              const db = b - br[2];
+              const dist = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
+              if (dist < bestDist) {
+                bestDist = dist;
+                best = MC_BLOCKS[k];
+              }
+            }
+
+            const px = x * size;
+            const py = y * size;
+            targetCtx.drawImage(best.tile, px, py, size, size);
+
+            if (bevel) {
+              targetCtx.strokeStyle = 'rgba(0,0,0,0.22)';
+              targetCtx.lineWidth = 1;
+              targetCtx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
+            }
+          }
+        }
+        targetCtx.imageSmoothingEnabled = true;
+      }
+
+      // =========================================================================
+      // FILTER 5: ASCII CODE MATRIX
+      // =========================================================================
+      const ASCII_CHARS = ' .:-=+*#%@';
+      function renderASCII(targetCtx) {
+        const size = state.params.asciiSize;
+        const cols = Math.floor(W / size);
+        const rows = Math.floor(H / size);
+
+        if (gridCanvas.width !== cols || gridCanvas.height !== rows) {
+          gridCanvas.width = cols; gridCanvas.height = rows;
+        }
+        gridCtx.drawImage(compCanvas, 0, 0, cols, rows);
+        const data = gridCtx.getImageData(0, 0, cols, rows).data;
+
+        targetCtx.fillStyle = '#05070a';
+        targetCtx.fillRect(0, 0, W, H);
+        targetCtx.font = `600 ${size}px "JetBrains Mono", monospace`;
+        targetCtx.textBaseline = 'top';
+
+        const fullColor = state.params.asciiColor;
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const i = (y * cols + x) * 4;
+            if (data[i + 3] < 40) continue;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const chIdx = Math.min(ASCII_CHARS.length - 1, Math.floor(lum * ASCII_CHARS.length));
+            const ch = ASCII_CHARS[chIdx];
+            if (ch === ' ') continue;
+            targetCtx.fillStyle = fullColor
+              ? `rgb(${r},${g},${b})`
+              : `rgb(40, ${Math.round(120 + lum * 135)}, 110)`;
+            targetCtx.fillText(ch, x * size, y * size);
+          }
+        }
+      }
+
+      // =========================================================================
+      // FILTER 6: THERMAL VISION (FLIR / PREDATOR INFRARED)
+      // =========================================================================
+      function renderThermal(targetCtx) {
+        const srcImg = compCtx.getImageData(0, 0, W, H);
+        const s = srcImg.data;
+        const outImg = work960OutImg;
+        const d = outImg.data;
+        const gain = state.params.thermalGain;
+        const neon = state.params.thermalNeon;
+
+        for (let i = 0; i < s.length; i += 4) {
+          const a = s[i + 3];
+          if (a === 0) { d[i + 3] = 0; continue; }
+          let v = ((0.299 * s[i] + 0.587 * s[i + 1] + 0.114 * s[i + 2]) / 255);
+          v = Math.max(0, Math.min(1, (v - 0.5) * gain + 0.5));
+          let r = 0, g = 0, b = 0;
+          if (!neon) {
+            // Classic Ironbow FLIR ramp: Deep Indigo -> Purple -> Crimson -> Orange -> Yellow -> White
+            if (v < 0.25) {
+              const t = v / 0.25;
+              r = 15 + t * 85; g = 5 + t * 12; b = 45 + t * 125;
+            } else if (v < 0.5) {
+              const t = (v - 0.25) / 0.25;
+              r = 100 + t * 125; g = 17 + t * 28; b = 170 - t * 90;
+            } else if (v < 0.78) {
+              const t = (v - 0.5) / 0.28;
+              r = 225 + t * 30; g = 45 + t * 165; b = 80 - t * 65;
+            } else {
+              const t = (v - 0.78) / 0.22;
+              r = 255; g = 210 + t * 45; b = 15 + t * 235;
+            }
+          } else {
+            // Cyber Neon Thermal: Midnight -> Electric Cyan -> Hot Magenta -> Pure White
+            if (v < 0.35) {
+              const t = v / 0.35;
+              r = 8; g = 25 + t * 185; b = 60 + t * 195;
+            } else if (v < 0.7) {
+              const t = (v - 0.35) / 0.35;
+              r = 8 + t * 238; g = 210 - t * 165; b = 255 - t * 95;
+            } else {
+              const t = (v - 0.7) / 0.3;
+              r = 246 + t * 9; g = 45 + t * 210; b = 160 + t * 95;
+            }
+          }
+          d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a;
+        }
+        targetCtx.putImageData(outImg, 0, 0);
+      }
+
+      // =========================================================================
+      // FILTER 7: COMIC / MANGA (CEL SHADING + BOLD INK OUTLINES + HALFTONE)
+      // =========================================================================
+      function renderComic(targetCtx) {
+        const cw = 480, ch = 270;
+        const tmp = document.createElement('canvas');
+        tmp.width = cw; tmp.height = ch;
+        const tctx = tmp.getContext('2d', { willReadFrequently: true });
+        tctx.drawImage(compCanvas, 0, 0, cw, ch);
+        const img = tctx.getImageData(0, 0, cw, ch);
+        const s = img.data;
+        const out = tctx.createImageData(cw, ch);
+        const d = out.data;
+        const edgeThresh = state.params.comicEdge;
+        const dots = state.params.comicDots;
+
+        const lum = new Uint8Array(cw * ch);
+        for (let i = 0, p = 0; i < s.length; i += 4, p++) {
+          lum[p] = (s[i] * 77 + s[i + 1] * 150 + s[i + 2] * 29) >> 8;
+        }
+
+        for (let y = 1; y < ch - 1; y++) {
+          for (let x = 1; x < cw - 1; x++) {
+            const p = y * cw + x;
+            const i = p * 4;
+            if (s[i + 3] < 40) { d[i + 3] = 0; continue; }
+            const gx = Math.abs(lum[p + 1] - lum[p - 1]);
+            const gy = Math.abs(lum[p + cw] - lum[p - cw]);
+            const edge = gx + gy;
+            if (edge > edgeThresh) {
+              d[i] = 12; d[i + 1] = 10; d[i + 2] = 16; d[i + 3] = 255;
+            } else {
+              // Cel-shaded posterized colors
+              let r = Math.round(s[i] / 64) * 64;
+              let g = Math.round(s[i + 1] / 64) * 64;
+              let b = Math.round(s[i + 2] / 64) * 64;
+              // Boost saturation slightly
+              const avg = (r + g + b) / 3;
+              r = Math.max(0, Math.min(255, avg + (r - avg) * 1.45));
+              g = Math.max(0, Math.min(255, avg + (g - avg) * 1.45));
+              b = Math.max(0, Math.min(255, avg + (b - avg) * 1.45));
+              // Ben-Day halftone dots in midtones
+              if (dots && lum[p] < 165 && (x % 4 === 0) && (y % 4 === 0)) {
+                r *= 0.72; g *= 0.72; b *= 0.72;
+              }
+              d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+            }
+          }
+        }
+        tctx.putImageData(out, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(tmp, 0, 0, W, H);
+      }
+
+      // =========================================================================
+      // FILTER 8: CYBER GLITCH (DATAMOSH SLICES + NEON RGB SPLIT)
+      // =========================================================================
+      function renderGlitch(targetCtx, t) {
+        const amt = state.params.glitchAmt / 100;
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(compCanvas, 0, 0, W, H);
+
+        // RGB horizontal split channels
+        const shift = Math.round(6 + amt * 18 * Math.abs(Math.sin(t * 7.5)));
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = 'screen';
+        targetCtx.globalAlpha = 0.45 * amt;
+        targetCtx.filter = 'hue-rotate(150deg) saturate(250%)';
+        targetCtx.drawImage(compCanvas, -shift, 0, W, H);
+        targetCtx.filter = 'hue-rotate(-90deg) saturate(250%)';
+        targetCtx.drawImage(compCanvas, shift, 0, W, H);
+        targetCtx.filter = 'none';
+        targetCtx.restore();
+
+        // Horizontal datamosh displacement slices
+        const slices = Math.floor(4 + amt * 12);
+        for (let k = 0; k < slices; k++) {
+          const seed = Math.sin(t * 14 + k * 91.7);
+          if (seed < 0.15) continue;
+          const sy = Math.floor(((Math.sin(t * 5.3 + k * 37.1) * 0.5 + 0.5)) * (H - 35));
+          const sh = Math.floor(6 + (Math.cos(k * 19.3 + t * 9) * 0.5 + 0.5) * 32);
+          const dx = Math.round(Math.sin(t * 23 + k * 13) * amt * 55);
+          targetCtx.drawImage(compCanvas, 0, sy, W, sh, dx, sy, W, sh);
+          if (k % 3 === 0) {
+            targetCtx.fillStyle = k % 2 === 0 ? 'rgba(34,211,238,0.18)' : 'rgba(244,63,94,0.18)';
+            targetCtx.fillRect(0, sy, W, Math.max(2, sh * 0.35));
+          }
+        }
+      }
+
+      // =========================================================================
+      // FILTER 9: CHARCOAL / PENCIL SKETCH
+      // =========================================================================
+      function renderSketch(targetCtx) {
+        const cw = 480, ch = 270;
+        const tmp = document.createElement('canvas');
+        tmp.width = cw; tmp.height = ch;
+        const tctx = tmp.getContext('2d', { willReadFrequently: true });
+        tctx.drawImage(compCanvas, 0, 0, cw, ch);
+        const s = tctx.getImageData(0, 0, cw, ch).data;
+        const out = tctx.createImageData(cw, ch);
+        const d = out.data;
+        const dark = state.params.sketchDark;
+        const inv = state.params.sketchInvert;
+
+        const lum = new Uint8Array(cw * ch);
+        for (let i = 0, p = 0; i < s.length; i += 4, p++) {
+          lum[p] = (s[i] * 77 + s[i + 1] * 150 + s[i + 2] * 29) >> 8;
+        }
+        for (let y = 1; y < ch - 1; y++) {
+          for (let x = 1; x < cw - 1; x++) {
+            const p = y * cw + x;
+            const i = p * 4;
+            if (s[i + 3] < 40) { d[i + 3] = 0; continue; }
+            const gx = Math.abs(lum[p + 1] - lum[p - 1]);
+            const gy = Math.abs(lum[p + cw] - lum[p - cw]);
+            const edge = Math.min(255, (gx + gy) * 2.1 * dark);
+            // Crosshatch paper grain
+            const hatch = ((x + y) % 5 === 0 && lum[p] < 120) ? 28 : 0;
+            let val = Math.max(12, Math.min(248, 245 - edge - hatch - (255 - lum[p]) * 0.22));
+            if (inv) val = 255 - val;
+            d[i] = val;
+            d[i + 1] = inv ? val : Math.max(0, val - 3);
+            d[i + 2] = inv ? val : Math.max(0, val - 8);
+            d[i + 3] = 255;
+          }
+        }
+        tctx.putImageData(out, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(tmp, 0, 0, W, H);
+      }
+
+      // =========================================================================
+      // FILTER 10: KALEIDOSCOPE (TOUCHDESIGNER MODULO POLAR LUT)
+      // =========================================================================
+      function renderKaleidoscope(targetCtx, t) {
+        buildKaleidoLUT(state.params.kaleidoWedges);
+        work480Ctx.save();
+        work480Ctx.clearRect(0, 0, HW, HH);
+        if (state.params.kaleidoSpin) {
+          work480Ctx.translate(HW * 0.5, HH * 0.5);
+          work480Ctx.rotate(t * 0.25);
+          work480Ctx.drawImage(compCanvas, -HW * 0.58, -HH * 0.58, HW * 1.16, HH * 1.16);
+        } else {
+          work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        }
+        work480Ctx.restore();
+
+        const src32 = new Uint32Array(work480Ctx.getImageData(0, 0, HW, HH).data.buffer);
+        const len = HW * HH;
+        for (let i = 0; i < len; i++) {
+          work480Out32[i] = src32[kaleidoLut[i]];
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+      }
+
+      // =========================================================================
+      // FILTER 11: NEON CYBER-EDGE (SQRT-FREE INTEGER SOBEL + LUT + BLOOM)
+      // =========================================================================
+      function renderNeonEdge(targetCtx) {
+        work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        const s = work480Ctx.getImageData(0, 0, HW, HH).data;
+        const gain = state.params.neonGain;
+        for (let i = 0, p = 0; i < s.length; i += 4, p++) {
+          luma480[p] = (s[i] * 77 + s[i + 1] * 150 + s[i + 2] * 29) >> 8;
+        }
+        work480Out32.fill(NEON_LUT[0]);
+        for (let y = 1; y < HH - 1; y++) {
+          const row = y * HW;
+          for (let x = 1; x < HW - 1; x++) {
+            const p = row + x;
+            const gx = -luma480[p - HW - 1] + luma480[p - HW + 1]
+                     - (luma480[p - 1] << 1) + (luma480[p + 1] << 1)
+                     - luma480[p + HW - 1] + luma480[p + HW + 1];
+            const gy = -luma480[p - HW - 1] - (luma480[p - HW] << 1) - luma480[p - HW + 1]
+                     + luma480[p + HW - 1] + (luma480[p + HW] << 1) + luma480[p + HW + 1];
+            const mag = Math.min(255, ((Math.abs(gx) + Math.abs(gy)) * gain) >> 2);
+            work480Out32[p] = NEON_LUT[mag];
+          }
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+
+        if (state.params.neonBloom) {
+          bloomCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+          bloomCtx.filter = 'blur(4px)';
+          bloomCtx.drawImage(work480, 0, 0, bloomCanvas.width, bloomCanvas.height);
+          bloomCtx.filter = 'none';
+          targetCtx.save();
+          targetCtx.globalCompositeOperation = 'lighter';
+          targetCtx.globalAlpha = 0.72;
+          targetCtx.drawImage(bloomCanvas, 0, 0, W, H);
+          targetCtx.restore();
+        }
+      }
+
+      // =========================================================================
+      // FILTER 12: POP-ART WARHOL 4-PANEL (QUARTER-RES LUT GRID)
+      // =========================================================================
+      function renderPopArt(targetCtx) {
+        const qw = HW >> 1, qh = HH >> 1;
+        if (gridCanvas.width !== qw || gridCanvas.height !== qh) {
+          gridCanvas.width = qw; gridCanvas.height = qh;
+        }
+        gridCtx.drawImage(compCanvas, 0, 0, qw, qh);
+        const s = gridCtx.getImageData(0, 0, qw, qh).data;
+        const l0 = POP_LUTS[0], l1 = POP_LUTS[1], l2 = POP_LUTS[2], l3 = POP_LUTS[3];
+
+        for (let y = 0; y < qh; y++) {
+          const rTop = y * HW;
+          const rBot = (y + qh) * HW;
+          for (let x = 0; x < qw; x++) {
+            const i = (y * qw + x) * 4;
+            const lum = (s[i] * 77 + s[i + 1] * 150 + s[i + 2] * 29) >> 8;
+            work480Out32[rTop + x] = l0[lum];
+            work480Out32[rTop + x + qw] = l1[lum];
+            work480Out32[rBot + x] = l2[lum];
+            work480Out32[rBot + x + qw] = l3[lum];
+          }
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+      }
+
+      // =========================================================================
+      // FILTER 13: HALFTONE NEWSPAPER DOT-SCREEN (SPRITE ATLAS BLIT)
+      // =========================================================================
+      function renderHalftone(targetCtx) {
+        const cell = state.params.halftoneSize;
+        buildHalftoneAtlas(cell);
+        const cols = Math.ceil(W / cell);
+        const rows = Math.ceil(H / cell);
+        if (gridCanvas.width !== cols || gridCanvas.height !== rows) {
+          gridCanvas.width = cols; gridCanvas.height = rows;
+        }
+        gridCtx.drawImage(compCanvas, 0, 0, cols, rows);
+        const s = gridCtx.getImageData(0, 0, cols, rows).data;
+
+        targetCtx.fillStyle = '#f4efe6';
+        targetCtx.fillRect(0, 0, W, H);
+        const colorMode = state.params.halftoneColor;
+
+        for (let y = 0; y < rows; y++) {
+          const py = y * cell;
+          for (let x = 0; x < cols; x++) {
+            const i = (y * cols + x) * 4;
+            if (s[i + 3] < 40) continue;
+            const lum = (s[i] * 77 + s[i + 1] * 150 + s[i + 2] * 29) >> 8;
+            const lvl = (255 - lum) >> 4;
+            if (lvl === 0) continue;
+            if (!colorMode) {
+              targetCtx.drawImage(halftoneAtlas, lvl * cell, 0, cell, cell, x * cell, py, cell, cell);
+            } else {
+              const r = (lvl / 15) * (cell * 0.48);
+              targetCtx.fillStyle = `rgb(${s[i]},${s[i + 1]},${s[i + 2]})`;
+              targetCtx.beginPath();
+              targetCtx.arc(x * cell + cell * 0.5, py + cell * 0.5, r, 0, Math.PI * 2);
+              targetCtx.fill();
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // HAND GESTURE TRACKING ENGINE (MEDIAPIPE HANDS + DEMO TRACKER)
+      // =========================================================================
+      let mpHands = null;
+      const HAND_CONNECTIONS = [
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],[0,17]
+      ];
+
+      function applyGestureRadius(targetR) {
+        const clamped = Math.max(0.18, Math.min(0.50, targetR));
+        state.portal.r += (clamped - state.portal.r) * 0.22;
+        const pct = Math.round(state.portal.r * 100);
+        const slider = document.getElementById('portalRadiusSlider');
+        const val = document.getElementById('portalRadiusVal');
+        if (slider && Math.abs(Number(slider.value) - pct) >= 1) {
+          slider.value = pct;
+          val.textContent = `${pct}%`;
+        }
+      }
+
+      const FILTER_ORDER = ['stringart', 'retro', '8bit', 'minecraft', 'ascii', 'thermal', 'comic', 'glitch', 'sketch', 'kaleido', 'neon', 'popart', 'halftone', 'clean'];
+
+      function triggerPulse(nx, ny, rgbStr) {
+        state.gesture.pulseAlpha = 1.0;
+        state.gesture.pulseX = nx;
+        state.gesture.pulseY = ny;
+        state.gesture.pulseColor = rgbStr || '244, 63, 94';
+      }
+
+      function triggerRockToggleFX(nx, ny) {
+        state.fxEnabled = !state.fxEnabled;
+        triggerPulse(nx, ny, state.fxEnabled ? '244, 63, 94' : '56, 189, 248');
+        updateBadges();
+        const stEl = document.getElementById('gestureLiveStatus');
+        if (stEl) stEl.textContent = state.fxEnabled ? 'Rock-On → FX ON' : 'Rock-On → FX OFF';
+        showToast(state.fxEnabled ? 'Rock-On: Filter Activated' : 'Rock-On: Filter Off');
+      }
+
+      function triggerNextFilter(nx, ny) {
+        const idx = FILTER_ORDER.indexOf(state.filter);
+        const next = FILTER_ORDER[(idx + 1) % FILTER_ORDER.length];
+        selectFilter(next);
+        triggerPulse(nx, ny, '168, 85, 247');
+        const stEl = document.getElementById('gestureLiveStatus');
+        if (stEl) stEl.textContent = `Peace → ${FILTER_NAMES[next]}`;
+        showToast(`Filter switched to ${FILTER_NAMES[next]}`);
+      }
+
+      function triggerThumbCloak(cloakOn, nx, ny) {
+        setBgCloak(cloakOn);
+        triggerPulse(nx, ny, cloakOn ? '16, 185, 129' : '148, 163, 184');
+        const stEl = document.getElementById('gestureLiveStatus');
+        if (stEl) stEl.textContent = cloakOn ? 'Thumbs Up → Cloak ON' : 'Thumbs Down → Cloak OFF';
+        showToast(cloakOn ? 'Thumbs Up: Person removed (Background only)' : 'Thumbs Down: Cloak deactivated');
+      }
+
+      // Scale-invariant, angle-verified finger classifier (Hamming distance >= 2, zero pinch collision)
+      function classifyHandPose(hand) {
+        const dist = (a, b) => Math.hypot(hand[a].x - hand[b].x, hand[a].y - hand[b].y);
+        const S = Math.max(0.04, dist(0, 9)); // Palm scale: wrist to middle MCP
+
+        const pipAngleDeg = (mcp, pip, tip) => {
+          const ax = hand[mcp].x - hand[pip].x, ay = hand[mcp].y - hand[pip].y;
+          const bx = hand[tip].x - hand[pip].x, by = hand[tip].y - hand[pip].y;
+          const mag = Math.hypot(ax, ay) * Math.hypot(bx, by);
+          if (mag < 1e-6) return 0;
+          const cos = Math.max(-1, Math.min(1, (ax * bx + ay * by) / mag));
+          return Math.acos(cos) * (180 / Math.PI);
+        };
+
+        const fingerState = (mcp, pip, tip) => {
+          const ratio = dist(tip, 0) / Math.max(1e-4, dist(pip, 0));
+          const angle = pipAngleDeg(mcp, pip, tip);
+          if (ratio > 1.20 && angle > 142) return 'EXT';
+          if (ratio < 1.07 && angle < 118) return 'CURL';
+          return 'AMB'; // Dead zone: never misfires a discrete gesture!
+        };
+
+        const idx = fingerState(5, 6, 8);
+        const mid = fingerState(9, 10, 12);
+        const rng = fingerState(13, 14, 16);
+        const pnk = fingerState(17, 18, 20);
+
+        const dPinch = dist(4, 8) / S;
+        const dThumbMid = dist(4, 12) / S;
+        const dThumbLen = dist(4, 2) / S;
+        const dThumbIdxMcp = dist(4, 5) / S;
+
+        // Pinch geometry (scale-normalized)
+        const pinchEngage = dPinch < 0.36 && dThumbMid > 0.45;
+        const pinchRelease = dPinch > 0.54;
+        const px = (hand[4].x + hand[8].x) * 0.5;
+        const py = (hand[4].y + hand[8].y) * 0.5;
+
+        // Hard non-pinch guard for all discrete toggles
+        let discrete = null;
+        if (dPinch > 0.56) {
+          // 1. Rock-On / Horns (🤘): Index EXT, Middle CURL, Ring CURL, Pinky EXT
+          if (idx === 'EXT' && mid === 'CURL' && rng === 'CURL' && pnk === 'EXT') {
+            discrete = 'rock';
+          }
+          // 2. Peace / Victory (✌️): Index EXT, Middle EXT, Ring CURL, Pinky CURL + V-spread
+          else if (idx === 'EXT' && mid === 'EXT' && rng === 'CURL' && pnk === 'CURL' && (dist(8, 12) / S) > 0.28) {
+            discrete = 'peace';
+          }
+          // 3. Thumbs Up (👍) / Thumbs Down (👎): All 4 fingers CURL + clear thumb vertical vector
+          else if (idx === 'CURL' && mid === 'CURL' && rng === 'CURL' && pnk === 'CURL' && dThumbLen > 0.50 && dThumbIdxMcp > 0.46) {
+            const vx = hand[4].x - hand[2].x;
+            const vy = hand[4].y - hand[2].y;
+            const vlen = Math.max(1e-4, Math.hypot(vx, vy));
+            const ny = vy / vlen;
+            if (ny < -0.68) discrete = 'thumb_up';
+            else if (ny > 0.68) discrete = 'thumb_down';
+          }
+        }
+
+        return { S, dPinch, pinchEngage, pinchRelease, px, py, discrete, wrist: hand[0], palm: hand[9] };
+      }
+
+      function initMediaPipeHands() {
+        if (mpHands) return;
+        if (typeof window.Hands === 'undefined') {
+          document.getElementById('gestureLiveStatus').textContent = 'Demo Tracker Only';
+          return;
+        }
+        try {
+          document.getElementById('gestureLiveStatus').textContent = 'Loading Hand AI...';
+          mpHands = new window.Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+          });
+          mpHands.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 0,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.6
+          });
+          mpHands.onResults((results) => {
+            state.gesture.handsBusy = false;
+            state.gesture.handsReady = true;
+            const lms = results.multiHandLandmarks || [];
+            state.gesture.landmarks = lms;
+
+            if (!state.gesture.enabled || state.source === 'demo') return;
+            const stEl = document.getElementById('gestureLiveStatus');
+            const nowMs = performance.now();
+            const g = state.gesture;
+
+            if (lms.length === 0) {
+              // 130ms tracking-loss grace period while pinching
+              if (g.mode === 'PINCH_ACTIVE') {
+                if (!g.pinchLostAt) g.pinchLostAt = nowMs;
+                if (nowMs - g.pinchLostAt > 130) {
+                  g.mode = 'POST_PINCH_LOCKOUT';
+                  g.lockoutUntil = nowMs + 400;
+                  g.pinchDrag.active = false;
+                  g.pinchLostAt = 0;
+                }
+              } else {
+                g.dwellPose = null;
+                g.dwellFrames = 0;
+                g.armed = true;
+                stEl.textContent = 'Searching hands...';
+              }
+              return;
+            }
+            g.pinchLostAt = 0;
+
+            const infos = lms.map(classifyHandPose);
+
+            // --- STATE 1: PINCH PRIORITY & SCHMITT-TRIGGER HYSTERESIS ---
+            const engagingPinches = infos.filter((p) => p.pinchEngage);
+            const heldPinches = infos.filter((p) => !p.pinchRelease);
+
+            if (g.resizeEnabled && g.mode === 'PINCH_ACTIVE') {
+              if (heldPinches.length === 0) {
+                // Exit pinch -> 400ms Post-Pinch Lockout so opening fingers NEVER misfires!
+                g.mode = 'POST_PINCH_LOCKOUT';
+                g.lockoutUntil = nowMs + 400;
+                g.pinchDrag.active = false;
+                g.dwellPose = null;
+                g.dwellFrames = 0;
+                stEl.textContent = 'Pinch Released (Locked)';
+                return;
+              }
+              const pd = g.pinchDrag;
+              if (heldPinches.length >= 2) {
+                const d2 = Math.hypot(heldPinches[0].px - heldPinches[1].px, heldPinches[0].py - heldPinches[1].py);
+                if (!pd.active || !pd.twoHand) {
+                  pd.active = true; pd.twoHand = true;
+                  pd.startDist = d2; pd.startRadius = state.portal.r;
+                }
+                applyGestureRadius(pd.startRadius + (d2 - pd.startDist) * 0.85);
+                pd.px = heldPinches[0].px; pd.py = heldPinches[0].py;
+                pd.px2 = heldPinches[1].px; pd.py2 = heldPinches[1].py;
+                stEl.textContent = `Pinch-Drag (2H) • ${Math.round(state.portal.r * 100)}%`;
+              } else {
+                const p = heldPinches[0];
+                const dCenter = Math.hypot((p.px - state.portal.x) * (W / H), p.py - state.portal.y);
+                if (!pd.active || pd.twoHand) {
+                  pd.active = true; pd.twoHand = false;
+                  pd.startDist = dCenter; pd.startRadius = state.portal.r;
+                }
+                applyGestureRadius(pd.startRadius + (dCenter - pd.startDist) * 0.95);
+                pd.px = p.px; pd.py = p.py;
+                stEl.textContent = `Pinch-Drag • ${Math.round(state.portal.r * 100)}%`;
+              }
+              return;
+            }
+
+            // Enter PINCH_ACTIVE after 2 consecutive confirm frames
+            if (g.resizeEnabled && engagingPinches.length > 0) {
+              g.pinchConfirmFrames++;
+              g.dwellPose = null;
+              g.dwellFrames = 0;
+              if (g.pinchConfirmFrames >= 2) {
+                g.mode = 'PINCH_ACTIVE';
+                g.pinchConfirmFrames = 0;
+                g.pinchDrag.active = false;
+              }
+              return;
+            } else {
+              g.pinchConfirmFrames = 0;
+            }
+
+            // --- STATE 2: POST-PINCH LOCKOUT (400ms anti-collision buffer) ---
+            if (g.mode === 'POST_PINCH_LOCKOUT') {
+              if (nowMs < g.lockoutUntil) {
+                stEl.textContent = 'Cooldown...';
+                return;
+              }
+              g.mode = 'NEUTRAL';
+            }
+
+            // --- STATE 3: VELOCITY GATING (ignore fast hand transitions) ---
+            const primary = infos[0];
+            let movingFast = false;
+            if (g.lastWrist && g.lastWristTime) {
+              const dt = Math.max(0.016, (nowMs - g.lastWristTime) / 1000);
+              const speed = Math.hypot(primary.wrist.x - g.lastWrist.x, primary.wrist.y - g.lastWrist.y) / (primary.S * dt);
+              if (speed > 1.8) movingFast = true;
+            }
+            g.lastWrist = { x: primary.wrist.x, y: primary.wrist.y };
+            g.lastWristTime = nowMs;
+            if (movingFast) {
+              g.dwellPose = null;
+              g.dwellFrames = 0;
+              stEl.textContent = 'Moving hand...';
+              return;
+            }
+
+            // --- STATE 4: DWELL-HOLD DISCRETE GESTURES (MUTUALLY EXCLUSIVE) ---
+            const found = infos.find((p) => p.discrete !== null);
+            if (!found) {
+              g.dwellPose = null;
+              g.dwellFrames = 0;
+              g.armed = true; // Re-arm once hand returns to neutral
+              stEl.textContent = `Tracking ${lms.length} hand${lms.length > 1 ? 's' : ''}`;
+              return;
+            }
+
+            const pose = found.discrete;
+            const enabledMap = {
+              rock: g.rockEnabled,
+              peace: g.cycleEnabled,
+              thumb_up: g.thumbCloakEnabled,
+              thumb_down: g.thumbCloakEnabled
+            };
+            if (!enabledMap[pose] || !g.armed || (nowMs - g.lastTriggerTime < 700)) {
+              return;
+            }
+
+            if (g.dwellPose === pose) {
+              g.dwellFrames++;
+            } else {
+              g.dwellPose = pose;
+              g.dwellFrames = 1;
+            }
+            g.dwellPt = { x: found.palm.x, y: found.palm.y };
+
+            if (g.dwellFrames >= g.dwellTarget) {
+              g.armed = false; // Require returning to neutral before re-triggering
+              g.lastTriggerTime = nowMs;
+              g.dwellPose = null;
+              g.dwellFrames = 0;
+              if (pose === 'rock') triggerRockToggleFX(found.palm.x, found.palm.y);
+              else if (pose === 'peace') triggerNextFilter(found.palm.x, found.palm.y);
+              else if (pose === 'thumb_up') triggerThumbCloak(true, found.palm.x, found.palm.y);
+              else if (pose === 'thumb_down') triggerThumbCloak(false, found.palm.x, found.palm.y);
+            } else {
+              const labelMap = { rock: 'Rock-On', peace: 'Peace', thumb_up: 'Thumbs Up', thumb_down: 'Thumbs Down' };
+              stEl.textContent = `Hold ${labelMap[pose]}...`;
+            }
+          });
+        } catch (err) {
+          document.getElementById('gestureLiveStatus').textContent = 'Tracker unavailable';
+        }
+      }
+
+      function drawGestureOverlay(ctx) {
+        if (!state.gesture.enabled) return;
+
+        // Draw pinch feedback pulse ring
+        if (state.gesture.pulseAlpha > 0.02) {
+          ctx.save();
+          const px = state.gesture.pulseX * W;
+          const py = state.gesture.pulseY * H;
+          const pr = 16 + (1 - state.gesture.pulseAlpha) * 48;
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${state.gesture.pulseColor}, ${state.gesture.pulseAlpha})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+          state.gesture.pulseAlpha *= 0.88;
+        }
+
+        // Draw Dwell-Hold confirmation arc on hand before a discrete gesture fires
+        if (state.gesture.dwellPose && state.gesture.dwellFrames > 0) {
+          const frac = Math.min(1, state.gesture.dwellFrames / state.gesture.dwellTarget);
+          const dx = state.gesture.dwellPt.x * W;
+          const dy = state.gesture.dwellPt.y * H;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(dx, dy, 28, -Math.PI * 0.5, -Math.PI * 0.5 + frac * Math.PI * 2);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (!state.gesture.showOverlay) return;
+
+        // Demo Mode visual tracking overlay
+        if (state.source === 'demo') {
+          const hL = state.gesture.demoHandL;
+          const hR = state.gesture.demoHandR;
+          const lx = hL.x * W, ly = hL.y * H;
+          const rx = hR.x * W, ry = hR.y * H;
+
+          ctx.save();
+          if (state.gesture.resizeEnabled) {
+            ctx.setLineDash([6, 6]);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(rx, ry);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          [hL, hR].forEach((h) => {
+            const hx = h.x * W, hy = h.y * H;
+            ctx.beginPath();
+            ctx.arc(hx, hy, h.pinching ? 11 : 8, 0, Math.PI * 2);
+            ctx.fillStyle = h.pinching ? 'rgba(244, 63, 94, 0.85)' : 'rgba(56, 189, 248, 0.75)';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          });
+          ctx.restore();
+          return;
+        }
+
+        // Real MediaPipe Hand Skeleton Overlay
+        const lms = state.gesture.landmarks;
+        if (!lms || lms.length === 0) return;
+
+        ctx.save();
+        // Pinch-Drag resize guide line
+        const pd = state.gesture.pinchDrag;
+        if (pd.active) {
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          if (pd.twoHand) {
+            ctx.moveTo(pd.px * W, pd.py * H);
+            ctx.lineTo(pd.px2 * W, pd.py2 * H);
+          } else {
+            ctx.moveTo(state.portal.x * W, state.portal.y * H);
+            ctx.lineTo(pd.px * W, pd.py * H);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        lms.forEach((hand) => {
+          // Bones
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let c = 0; c < HAND_CONNECTIONS.length; c++) {
+            const [a, b] = HAND_CONNECTIONS[c];
+            ctx.moveTo(hand[a].x * W, hand[a].y * H);
+            ctx.lineTo(hand[b].x * W, hand[b].y * H);
+          }
+          ctx.stroke();
+
+          // Joints (highlight thumb #4 and index #8 in rose)
+          for (let i = 0; i < hand.length; i++) {
+            ctx.beginPath();
+            const isPinchTip = i === 4 || i === 8;
+            ctx.arc(hand[i].x * W, hand[i].y * H, isPinchTip ? 5 : 3, 0, Math.PI * 2);
+            ctx.fillStyle = isPinchTip ? '#f43f5e' : '#e0f2fe';
+            ctx.fill();
+          }
+        });
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // MAIN RENDER LOOP
+      // =========================================================================
+      function renderFrame(now) {
+        const t = now * 0.001;
+        state.frameCount++;
+
+        // 1. Acquire source frame into srcCanvas
+        srcCtx.save();
+        srcCtx.clearRect(0, 0, W, H);
+        if (state.mirror && state.source === 'webcam') {
+          srcCtx.translate(W, 0);
+          srcCtx.scale(-1, 1);
+        }
+
+        if (state.source === 'demo') {
+          renderDemoRoomBackground(srcCtx);
+          renderDemoPerson(srcCtx, t);
+        } else if (state.source === 'webcam' && webcamVideo.readyState >= 2) {
+          drawCover(srcCtx, webcamVideo, W, H);
+        } else if (state.source === 'upload-video' && uploadedVideo.readyState >= 2) {
+          drawCover(srcCtx, uploadedVideo, W, H);
+        } else if (state.source === 'upload-image' && uploadedImage) {
+          drawCover(srcCtx, uploadedImage, W, H);
+        } else {
+          renderDemoRoomBackground(srcCtx);
+          renderDemoPerson(srcCtx, t);
+        }
+        srcCtx.restore();
+
+        // 2. Apply Hide/Show Background Engine -> compCanvas
+        compositeBackground(t);
+
+        // 3. Draw base feed onto outputCanvas
+        outCtx.clearRect(0, 0, W, H);
+        outCtx.drawImage(compCanvas, 0, 0, W, H);
+
+        // 4. Apply active filter (either inside Circular Portal Ring or Full Frame)
+        const cx = state.portal.x * W;
+        const cy = state.portal.y * H;
+        const radius = state.portal.r * H;
+
+        if (state.fxEnabled && state.filter !== 'clean') {
+          if (state.filter === 'stringart') {
+            if (state.regionMode === 'portal') {
+              renderStringArt(outCtx, cx, cy, radius);
+            } else {
+              // Full frame string art: circular loom expanded to cover frame
+              renderStringArt(outCtx, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.52);
+            }
+          } else {
+            // Render pixel/shader filter onto fxCanvas
+            fxCtx.clearRect(0, 0, W, H);
+            if (state.filter === 'retro') renderRetroVHS(fxCtx, t);
+            else if (state.filter === '8bit') render8Bit(fxCtx);
+            else if (state.filter === 'minecraft') renderMinecraft(fxCtx);
+            else if (state.filter === 'ascii') renderASCII(fxCtx);
+            else if (state.filter === 'thermal') renderThermal(fxCtx);
+            else if (state.filter === 'comic') renderComic(fxCtx);
+            else if (state.filter === 'glitch') renderGlitch(fxCtx, t);
+            else if (state.filter === 'sketch') renderSketch(fxCtx);
+            else if (state.filter === 'kaleido') renderKaleidoscope(fxCtx, t);
+            else if (state.filter === 'neon') renderNeonEdge(fxCtx);
+            else if (state.filter === 'popart') renderPopArt(fxCtx);
+            else if (state.filter === 'halftone') renderHalftone(fxCtx);
+
+            if (state.regionMode === 'portal') {
+              outCtx.save();
+              outCtx.beginPath();
+              outCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+              outCtx.clip();
+              outCtx.drawImage(fxCanvas, 0, 0, W, H);
+              outCtx.restore();
+            } else {
+              outCtx.clearRect(0, 0, W, H);
+              outCtx.drawImage(fxCanvas, 0, 0, W, H);
+            }
+          }
+        }
+
+        // 5. Draw Portal Ring outline when in Portal Mode (even when FX bypassed, just like the video!)
+        if (state.regionMode === 'portal') {
+          outCtx.save();
+          outCtx.beginPath();
+          outCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+          outCtx.strokeStyle = state.fxEnabled
+            ? (state.filter === 'stringart' ? (SA_THEMES[state.params.saTheme]?.ring || '#fff') : 'rgba(255,255,255,0.9)')
+            : 'rgba(255,255,255,0.85)';
+          outCtx.lineWidth = state.portal.dragging ? 3 : 2;
+          outCtx.shadowColor = 'rgba(0,0,0,0.45)';
+          outCtx.shadowBlur = 8;
+          outCtx.stroke();
+          outCtx.restore();
+        }
+
+        // 5.5 Hand Gesture AI Detection (throttled ~15fps) & Skeleton Overlay
+        if (state.gesture.enabled && state.source !== 'demo' && mpHands && !state.gesture.handsBusy && (now - state.gesture.lastDetectTime > 65)) {
+          state.gesture.handsBusy = true;
+          state.gesture.lastDetectTime = now;
+          mpHands.send({ image: srcCanvas }).catch(() => { state.gesture.handsBusy = false; });
+        }
+        if (liveOpen() || bridgeOn) {
+          liveCtx.drawImage(outputCanvas, 0, 0, W, H);
+          if (bridgeOn && now - lastBridgePush >= 30) {
+            lastBridgePush = now;
+            window.kromaBridge.sendFrame(liveCtx.getImageData(0, 0, W, H).data.buffer);
+          }
+        }
+        drawGestureOverlay(outCtx);
+
+        // 6. Telemetry update
+        state.fpsFrames++;
+        if (now - state.lastFpsTime >= 500) {
+          state.fps = Math.round((state.fpsFrames * 1000) / (now - state.lastFpsTime));
+          state.fpsFrames = 0;
+          state.lastFpsTime = now;
+          document.getElementById('fpsReadout').textContent = `${state.fps} FPS`;
+        }
+        if (state.frameCount % 3 === 0) {
+          document.getElementById('frameCounter').textContent = String(state.frameCount).padStart(5, '0');
+        }
+
+        requestAnimationFrame(renderFrame);
+      }
+
+      function drawCover(ctx, media, tw, th) {
+        const mw = media.videoWidth || media.naturalWidth || tw;
+        const mh = media.videoHeight || media.naturalHeight || th;
+        const scale = Math.max(tw / mw, th / mh);
+        const dw = mw * scale;
+        const dh = mh * scale;
+        ctx.drawImage(media, (tw - dw) * 0.5, (th - dh) * 0.5, dw, dh);
+      }
+
+      // =========================================================================
+      // INTERACTIVE PORTAL DRAG & RESIZE ON CANVAS
+      // =========================================================================
+      function getCanvasCoords(e) {
+        const rect = outputCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) / rect.width,
+          y: (clientY - rect.top) / rect.height
+        };
+      }
+
+      outputCanvas.addEventListener('pointerdown', (e) => {
+        if (state.regionMode !== 'portal') return;
+        const pt = getCanvasCoords(e);
+        const dx = (pt.x - state.portal.x) * W;
+        const dy = (pt.y - state.portal.y) * H;
+        if (Math.hypot(dx, dy) <= state.portal.r * H + 24) {
+          state.portal.dragging = true;
+          outputCanvas.setPointerCapture(e.pointerId);
+        }
+      });
+
+      outputCanvas.addEventListener('pointermove', (e) => {
+        if (!state.portal.dragging) return;
+        const pt = getCanvasCoords(e);
+        state.portal.x = Math.max(0.12, Math.min(0.88, pt.x));
+        state.portal.y = Math.max(0.15, Math.min(0.85, pt.y));
+      });
+
+      outputCanvas.addEventListener('pointerup', () => {
+        state.portal.dragging = false;
+      });
+
+      outputCanvas.addEventListener('wheel', (e) => {
+        if (state.regionMode !== 'portal') return;
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? -0.02 : 0.02;
+        state.portal.r = Math.max(0.18, Math.min(0.50, state.portal.r + delta));
+        const pct = Math.round(state.portal.r * 100);
+        document.getElementById('portalRadiusSlider').value = pct;
+        document.getElementById('portalRadiusVal').textContent = `${pct}%`;
+      }, { passive: false });
+
+      // =========================================================================
+      // UI WIRING & STATE SYNCHRONIZATION
+      // =========================================================================
+      const FILTER_NAMES = {
+        stringart: 'STRING ART',
+        retro: 'RETRO VHS',
+        '8bit': '8-BIT PIXEL',
+        minecraft: 'MINECRAFT VOXEL',
+        ascii: 'ASCII MATRIX',
+        thermal: 'THERMAL IR',
+        comic: 'COMIC INK',
+        glitch: 'CYBER GLITCH',
+        sketch: 'CHARCOAL SKETCH',
+        kaleido: 'KALEIDOSCOPE',
+        neon: 'NEON CYBER-EDGE',
+        popart: 'POP-ART WARHOL',
+        halftone: 'HALFTONE PRINT',
+        clean: 'CLEAN FEED'
+      };
+
+      function updateBadges() {
+        const badge = document.getElementById('activeFilterBadge');
+        const modeTxt = state.regionMode === 'portal' ? 'PORTAL' : 'FULL';
+        badge.textContent = state.fxEnabled
+          ? `${FILTER_NAMES[state.filter]} • ${modeTxt}`
+          : `BYPASSED • ${modeTxt}`;
+
+        const bypassDot = document.getElementById('bypassDot');
+        const bypassText = document.getElementById('bypassText');
+        bypassDot.className = state.fxEnabled ? 'w-2 h-2 rounded-full bg-rose-500' : 'w-2 h-2 rounded-full bg-zinc-500';
+        bypassText.textContent = state.fxEnabled ? 'FX Active' : 'FX Off';
+
+        const bgBadge = document.getElementById('bgStatusBadge');
+        bgBadge.classList.toggle('hidden', !state.bg.hidden && !state.bg.cloak);
+        bgBadge.textContent = state.bg.cloak
+          ? 'CLOAK ACTIVE (BG ONLY)'
+          : `BG HIDDEN (${state.bg.mode.toUpperCase()})`;
+
+        document.getElementById('quickBgLabel').textContent = state.bg.hidden ? 'Show BG' : 'Hide BG';
+
+        const gBadge = document.getElementById('gestureStatusBadge');
+        if (gBadge) {
+          gBadge.classList.toggle('hidden', !state.gesture.enabled);
+          gBadge.textContent = state.source === 'demo' ? 'GESTURES • DEMO' : 'HAND GESTURES ON';
+        }
+        const qgBtn = document.getElementById('quickGestureBtn');
+        if (qgBtn) {
+          qgBtn.className = state.gesture.enabled
+            ? 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-sky-600 text-white transition flex items-center gap-1.5'
+            : 'px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-200 hover:text-white hover:bg-white/10 transition flex items-center gap-1.5';
+        }
+      }
+
+      function selectFilter(filterId) {
+        state.filter = filterId;
+        state.fxEnabled = true;
+
+        document.querySelectorAll('.filter-card').forEach((card) => {
+          const active = card.dataset.filter === filterId;
+          card.classList.toggle('border-rose-500', active);
+          card.classList.toggle('bg-rose-500/15', active);
+          card.classList.toggle('border-white/10', !active);
+          card.classList.toggle('bg-[#181822]', !active);
+        });
+
+        document.querySelectorAll('.filter-params').forEach((el) => el.classList.add('hidden'));
+        const panel = document.getElementById(`params-${filterId}`);
+        if (panel) panel.classList.remove('hidden');
+
+        document.getElementById('paramTitle').textContent = `${FILTER_NAMES[filterId]} Settings`;
+        updateBadges();
+      }
+
+      document.querySelectorAll('.filter-card').forEach((btn) => {
+        btn.addEventListener('click', () => selectFilter(btn.dataset.filter));
+      });
+
+      // Region Mode (Portal vs Full Frame)
+      function setRegionMode(mode) {
+        state.regionMode = mode;
+        const pBtn = document.getElementById('quickPortalBtn');
+        const fBtn = document.getElementById('quickFullBtn');
+        const portalCtrl = document.getElementById('portalSizeControl');
+        if (mode === 'portal') {
+          pBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-rose-600 text-white transition flex items-center gap-1';
+          fBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-300 hover:text-white transition flex items-center gap-1';
+          portalCtrl.classList.remove('hidden');
+        } else {
+          fBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-rose-600 text-white transition flex items-center gap-1';
+          pBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-300 hover:text-white transition flex items-center gap-1';
+          portalCtrl.classList.add('hidden');
+        }
+        updateBadges();
+      }
+      document.getElementById('quickPortalBtn').addEventListener('click', () => setRegionMode('portal'));
+      document.getElementById('quickFullBtn').addEventListener('click', () => setRegionMode('full'));
+
+      // Quick FX Bypass
+      document.getElementById('quickBypassBtn').addEventListener('click', () => {
+        state.fxEnabled = !state.fxEnabled;
+        updateBadges();
+      });
+
+      // Mirror Toggle
+      document.getElementById('quickMirrorBtn').addEventListener('click', () => {
+        state.mirror = !state.mirror;
+        showToast(state.mirror ? 'Webcam mirror ON' : 'Webcam mirror OFF');
+      });
+
+      // Background Hide / Show Controls
+      function syncBgModePills() {
+        const showBtn = document.getElementById('bgShowBtn');
+        const hideBtn = document.getElementById('bgHideBtn');
+        const cloakBtn = document.getElementById('bgCloakBtn');
+        const idle = 'px-2 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white transition';
+        showBtn.className = (!state.bg.hidden && !state.bg.cloak) ? 'px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-700 text-white transition' : idle;
+        hideBtn.className = (state.bg.hidden && !state.bg.cloak) ? 'px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-600 text-white transition' : idle;
+        cloakBtn.className = state.bg.cloak ? 'px-2 py-1 rounded-md text-[11px] font-medium bg-purple-600 text-white transition' : idle;
+        updateBadges();
+      }
+
+      function setBgHidden(hidden) {
+        state.bg.hidden = hidden;
+        if (hidden) state.bg.cloak = false;
+        syncBgModePills();
+      }
+
+      function setBgCloak(on) {
+        state.bg.cloak = on;
+        if (on) state.bg.hidden = false;
+        syncBgModePills();
+      }
+
+      document.getElementById('bgShowBtn').addEventListener('click', () => { state.bg.cloak = false; setBgHidden(false); });
+      document.getElementById('bgHideBtn').addEventListener('click', () => setBgHidden(true));
+      document.getElementById('bgCloakBtn').addEventListener('click', () => setBgCloak(!state.bg.cloak));
+      document.getElementById('quickBgToggleBtn').addEventListener('click', () => {
+        if (state.bg.cloak) setBgCloak(false);
+        else setBgHidden(!state.bg.hidden);
+      });
+
+      document.querySelectorAll('.bg-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.bg.mode = btn.dataset.bgmode;
+          setBgHidden(true);
+          document.querySelectorAll('.bg-mode-btn').forEach((b) => {
+            const act = b.dataset.bgmode === state.bg.mode;
+            b.className = act
+              ? 'bg-mode-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 transition'
+              : 'bg-mode-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300 hover:text-white transition';
+          });
+          updateBadges();
+        });
+      });
+
+      document.getElementById('bgThreshSlider').addEventListener('input', (e) => {
+        state.bg.threshold = Number(e.target.value);
+        document.getElementById('bgThreshVal').textContent = e.target.value;
+      });
+
+      document.getElementById('captureBgBtn').addEventListener('click', () => {
+        if (state.source === 'demo') {
+          state.bg.hasCleanPlate = true;
+          state.bg.cleanPlateData = demoCleanPlateData;
+          setBgHidden(true);
+          showToast('Clean demo background plate locked');
+          return;
+        }
+        cleanPlateCtx.drawImage(srcCanvas, 0, 0, W, H);
+        bgSmallCtx.drawImage(srcCanvas, 0, 0, BG_W, BG_H);
+        state.bg.cleanPlateData = new Uint8ClampedArray(bgSmallCtx.getImageData(0, 0, BG_W, BG_H).data);
+        state.bg.hasCleanPlate = true;
+        setBgHidden(true);
+        document.getElementById('bgCalibrationHint').textContent = 'Custom clean plate active! Step back into frame to see background removal.';
+        showToast('Clean background plate captured');
+      });
+
+      document.getElementById('clearBgPlateBtn').addEventListener('click', () => {
+        state.bg.hasCleanPlate = false;
+        state.bg.cleanPlateData = null;
+        document.getElementById('bgCalibrationHint').textContent = 'Auto foreground matte active. For webcam perfection, step out for 1s and click Capture Clean BG Plate.';
+        showToast('Switched to Auto Portrait Matte');
+      });
+
+      // Parameter Sliders
+      document.getElementById('portalRadiusSlider').addEventListener('input', (e) => {
+        state.portal.r = Number(e.target.value) / 100;
+        document.getElementById('portalRadiusVal').textContent = `${e.target.value}%`;
+      });
+
+      document.getElementById('saDensitySlider').addEventListener('input', (e) => {
+        state.params.saDensity = Number(e.target.value);
+        document.getElementById('saDensityVal').textContent = e.target.value;
+      });
+      document.getElementById('saContrastSlider').addEventListener('input', (e) => {
+        state.params.saContrast = Number(e.target.value);
+        document.getElementById('saContrastVal').textContent = Number(e.target.value).toFixed(2);
+      });
+      document.querySelectorAll('.sa-theme-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.params.saTheme = btn.dataset.satheme;
+          document.querySelectorAll('.sa-theme-btn').forEach((b) => {
+            const act = b.dataset.satheme === state.params.saTheme;
+            b.className = act
+              ? 'sa-theme-btn py-1.5 rounded-lg text-[11px] font-medium border border-rose-500 bg-rose-500/20 text-rose-200'
+              : 'sa-theme-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300';
+          });
+        });
+      });
+
+      document.getElementById('retroShiftSlider').addEventListener('input', (e) => {
+        state.params.retroShift = Number(e.target.value);
+        document.getElementById('retroShiftVal').textContent = `${e.target.value}px`;
+      });
+      document.getElementById('retroGrainSlider').addEventListener('input', (e) => {
+        state.params.retroGrain = Number(e.target.value);
+        document.getElementById('retroGrainVal').textContent = `${e.target.value}%`;
+      });
+      document.getElementById('retroOsdToggle').addEventListener('change', (e) => {
+        state.params.retroOsd = e.target.checked;
+      });
+
+      document.getElementById('bitSizeSlider').addEventListener('input', (e) => {
+        state.params.bitSize = Number(e.target.value);
+        document.getElementById('bitSizeVal').textContent = `${e.target.value}px`;
+      });
+      document.querySelectorAll('.bit-pal-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.params.bitPalette = btn.dataset.pal;
+          document.querySelectorAll('.bit-pal-btn').forEach((b) => {
+            const act = b.dataset.pal === state.params.bitPalette;
+            b.className = act
+              ? 'bit-pal-btn py-1.5 rounded-lg text-[11px] font-medium border border-violet-500 bg-violet-500/20 text-violet-200'
+              : 'bit-pal-btn py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-[#181822] text-zinc-300';
+          });
+        });
+      });
+      document.getElementById('bitDitherToggle').addEventListener('change', (e) => {
+        state.params.bitDither = e.target.checked;
+      });
+
+      document.getElementById('mcSizeSlider').addEventListener('input', (e) => {
+        state.params.mcSize = Number(e.target.value);
+        document.getElementById('mcSizeVal').textContent = `${e.target.value}px`;
+      });
+      document.getElementById('mcBevelToggle').addEventListener('change', (e) => {
+        state.params.mcBevel = e.target.checked;
+      });
+
+      document.getElementById('asciiSizeSlider').addEventListener('input', (e) => {
+        state.params.asciiSize = Number(e.target.value);
+        document.getElementById('asciiSizeVal').textContent = `${e.target.value}px`;
+      });
+      document.getElementById('asciiColorToggle').addEventListener('change', (e) => {
+        state.params.asciiColor = e.target.checked;
+      });
+      document.getElementById('thermalGainSlider').addEventListener('input', (e) => {
+        state.params.thermalGain = Number(e.target.value);
+        document.getElementById('thermalGainVal').textContent = Number(e.target.value).toFixed(2);
+      });
+      document.getElementById('thermalNeonToggle').addEventListener('change', (e) => {
+        state.params.thermalNeon = e.target.checked;
+      });
+      document.getElementById('comicEdgeSlider').addEventListener('input', (e) => {
+        state.params.comicEdge = Number(e.target.value);
+        document.getElementById('comicEdgeVal').textContent = e.target.value;
+      });
+      document.getElementById('comicDotsToggle').addEventListener('change', (e) => {
+        state.params.comicDots = e.target.checked;
+      });
+      document.getElementById('glitchAmtSlider').addEventListener('input', (e) => {
+        state.params.glitchAmt = Number(e.target.value);
+        document.getElementById('glitchAmtVal').textContent = `${e.target.value}%`;
+      });
+      document.getElementById('sketchDarkSlider').addEventListener('input', (e) => {
+        state.params.sketchDark = Number(e.target.value);
+        document.getElementById('sketchDarkVal').textContent = Number(e.target.value).toFixed(1);
+      });
+      document.getElementById('sketchInvertToggle').addEventListener('change', (e) => {
+        state.params.sketchInvert = e.target.checked;
+      });
+      document.getElementById('kaleidoWedgesSlider').addEventListener('input', (e) => {
+        state.params.kaleidoWedges = Number(e.target.value);
+        document.getElementById('kaleidoWedgesVal').textContent = e.target.value;
+      });
+      document.getElementById('kaleidoSpinToggle').addEventListener('change', (e) => {
+        state.params.kaleidoSpin = e.target.checked;
+      });
+      document.getElementById('neonGainSlider').addEventListener('input', (e) => {
+        state.params.neonGain = Number(e.target.value);
+        document.getElementById('neonGainVal').textContent = Number(e.target.value).toFixed(1);
+      });
+      document.getElementById('neonBloomToggle').addEventListener('change', (e) => {
+        state.params.neonBloom = e.target.checked;
+      });
+      document.getElementById('popContrastSlider').addEventListener('input', (e) => {
+        state.params.popContrast = Number(e.target.value);
+        document.getElementById('popContrastVal').textContent = Number(e.target.value).toFixed(2);
+        buildPopLuts(state.params.popContrast);
+      });
+      document.getElementById('halftoneSizeSlider').addEventListener('input', (e) => {
+        state.params.halftoneSize = Number(e.target.value);
+        document.getElementById('halftoneSizeVal').textContent = `${e.target.value}px`;
+      });
+      document.getElementById('halftoneColorToggle').addEventListener('change', (e) => {
+        state.params.halftoneColor = e.target.checked;
+      });
+
+      // Reset Parameters
+      document.getElementById('resetParamsBtn').addEventListener('click', () => {
+        state.portal = { x: 0.5, y: 0.5, r: 0.38, dragging: false };
+        state.params.saDensity = 680;
+        state.params.saContrast = 1.45;
+        state.params.retroShift = 6;
+        state.params.retroGrain = 55;
+        state.params.bitSize = 8;
+        state.params.mcSize = 18;
+        state.params.asciiSize = 10;
+        document.getElementById('portalRadiusSlider').value = 38;
+        document.getElementById('portalRadiusVal').textContent = '38%';
+        document.getElementById('saDensitySlider').value = 680;
+        document.getElementById('saDensityVal').textContent = '680';
+        document.getElementById('saContrastSlider').value = 1.45;
+        document.getElementById('saContrastVal').textContent = '1.45';
+        document.getElementById('retroShiftSlider').value = 6;
+        document.getElementById('retroShiftVal').textContent = '6px';
+        document.getElementById('retroGrainSlider').value = 55;
+        document.getElementById('retroGrainVal').textContent = '55%';
+        document.getElementById('bitSizeSlider').value = 8;
+        document.getElementById('bitSizeVal').textContent = '8px';
+        document.getElementById('mcSizeSlider').value = 18;
+        document.getElementById('mcSizeVal').textContent = '18px';
+        document.getElementById('asciiSizeSlider').value = 10;
+        document.getElementById('asciiSizeVal').textContent = '10px';
+        showToast('Filter settings reset to defaults');
+      });
+
+      // =========================================================================
+      // SOURCE SWITCHING (DEMO, WEBCAM, UPLOAD)
+      // =========================================================================
+      function setSourceButtons(activeId) {
+        ['srcDemoBtn', 'srcWebcamBtn', 'srcUploadBtn'].forEach((id) => {
+          const el = document.getElementById(id);
+          const act = id === activeId;
+          el.className = act
+            ? 'px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 bg-rose-600 text-white shadow-sm'
+            : 'px-2.5 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 text-zinc-400 hover:text-white';
+        });
+      }
+
+      function stopWebcam() {
+        if (webcamStream) {
+          webcamStream.getTracks().forEach((tr) => tr.stop());
+          webcamStream = null;
+        }
+      }
+
+      document.getElementById('srcDemoBtn').addEventListener('click', () => {
+        stopWebcam();
+        uploadedVideo.pause();
+        state.source = 'demo';
+        setSourceButtons('srcDemoBtn');
+        document.getElementById('sourceStatusText').textContent = 'Source: Interactive Studio Demo';
+        showToast('Switched to Interactive Demo Feed');
+      });
+
+      document.getElementById('srcWebcamBtn').addEventListener('click', async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Camera API unavailable here — try Upload Video/Photo or Demo');
+          return;
+        }
+        try {
+          stopWebcam();
+          webcamStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          webcamVideo.srcObject = webcamStream;
+          await webcamVideo.play();
+          state.source = 'webcam';
+          state.bg.hasCleanPlate = false;
+          setSourceButtons('srcWebcamBtn');
+          document.getElementById('sourceStatusText').textContent = 'Source: Live Webcam';
+          if (state.gesture.enabled) initMediaPipeHands();
+          showToast('Live webcam connected');
+        } catch (err) {
+          showToast('Camera permission denied — staying on Demo Feed');
+        }
+      });
+
+      document.getElementById('srcUploadBtn').addEventListener('click', () => {
+        document.getElementById('mediaUploadInput').click();
+      });
+
+      document.getElementById('mediaUploadInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        stopWebcam();
+        if (file.type.startsWith('video/')) {
+          uploadedVideo.src = url;
+          uploadedVideo.play().catch(() => {});
+          state.source = 'upload-video';
+          setSourceButtons('srcUploadBtn');
+          document.getElementById('sourceStatusText').textContent = `Source: ${file.name}`;
+          showToast(`Loaded video: ${file.name}`);
+        } else if (file.type.startsWith('image/')) {
+          const img = new Image();
+          img.onload = () => {
+            uploadedImage = img;
+            state.source = 'upload-image';
+            setSourceButtons('srcUploadBtn');
+            document.getElementById('sourceStatusText').textContent = `Source: ${file.name}`;
+            showToast(`Loaded image: ${file.name}`);
+          };
+          img.src = url;
+        }
+      });
+
+      // =========================================================================
+      // SNAPSHOT, RECORDING & OBS CLEAN VIEW
+      // =========================================================================
+      document.getElementById('snapshotBtn').addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = `kroma-cam-${state.filter}-${Date.now()}.png`;
+        link.href = outputCanvas.toDataURL('image/png');
+        link.click();
+        showToast('Saved high-res PNG snapshot');
+      });
+
+      document.getElementById('recordBtn').addEventListener('click', () => {
+        if (!state.recording) {
+          if (typeof MediaRecorder === 'undefined' || !outputCanvas.captureStream) {
+            showToast('Video recording is not supported in this browser');
+            return;
+          }
+          try {
+            const stream = outputCanvas.captureStream(30);
+            recordedChunks = [];
+            mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+            mediaRecorder.ondataavailable = (ev) => {
+              if (ev.data.size > 0) recordedChunks.push(ev.data);
+            };
+            mediaRecorder.onstop = () => {
+              const blob = new Blob(recordedChunks, { type: 'video/webm' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `kroma-cam-${state.filter}-${Date.now()}.webm`;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 5000);
+              showToast('Recording saved as WebM');
+            };
+            mediaRecorder.start();
+            state.recording = true;
+            document.getElementById('recIndicator').classList.add('animate-ping');
+            document.getElementById('recLabel').textContent = 'Stop';
+            showToast('Recording started...');
+          } catch (err) {
+            showToast('Could not start recording');
+          }
+        } else {
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+          }
+          state.recording = false;
+          document.getElementById('recIndicator').classList.remove('animate-ping');
+          document.getElementById('recLabel').textContent = 'Rec';
+        }
+      });
+
+      function setCleanMode(on) {
+        document.body.classList.toggle('clean-mode', on);
+        document.getElementById('exitCleanBtn').classList.toggle('hidden', !on);
+      }
+      document.getElementById('cleanModeBtn').addEventListener('click', () => setCleanMode(true));
+      document.getElementById('exitCleanBtn').addEventListener('click', () => setCleanMode(false));
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          state.fxEnabled = !state.fxEnabled;
+          updateBadges();
+        } else if (e.key === 'Escape') {
+          setCleanMode(false);
+        }
+      });
+
+      // Hand Gesture UI Wiring
+      function setGestureEnabled(on) {
+        state.gesture.enabled = on;
+        const offBtn = document.getElementById('gestureOffBtn');
+        const onBtn = document.getElementById('gestureOnBtn');
+        const stEl = document.getElementById('gestureLiveStatus');
+        if (on) {
+          onBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-600 text-white transition';
+          offBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white transition';
+          if (state.source === 'demo') {
+            stEl.textContent = state.gesture.demoAuto ? 'Demo Hands Tracking' : 'Demo Ready';
+          } else {
+            initMediaPipeHands();
+          }
+          showToast('Hand Gesture Control enabled');
+        } else {
+          offBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-zinc-700 text-white transition';
+          onBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-white transition';
+          stEl.textContent = 'Standby';
+          state.gesture.landmarks = [];
+          showToast('Hand Gesture Control disabled');
+        }
+        updateBadges();
+      }
+
+      document.getElementById('gestureOffBtn').addEventListener('click', () => setGestureEnabled(false));
+      document.getElementById('gestureOnBtn').addEventListener('click', () => setGestureEnabled(true));
+      document.getElementById('quickGestureBtn').addEventListener('click', () => setGestureEnabled(!state.gesture.enabled));
+
+      document.getElementById('gestRockToggle').addEventListener('change', (e) => {
+        state.gesture.rockEnabled = e.target.checked;
+      });
+      document.getElementById('gestResizeToggle').addEventListener('change', (e) => {
+        state.gesture.resizeEnabled = e.target.checked;
+      });
+      document.getElementById('gestCycleToggle').addEventListener('change', (e) => {
+        state.gesture.cycleEnabled = e.target.checked;
+      });
+      document.getElementById('gestThumbCloakToggle').addEventListener('change', (e) => {
+        state.gesture.thumbCloakEnabled = e.target.checked;
+      });
+      document.getElementById('gestOverlayToggle').addEventListener('change', (e) => {
+        state.gesture.showOverlay = e.target.checked;
+      });
+      document.getElementById('testRockBtn').addEventListener('click', () => {
+        if (!state.gesture.enabled) setGestureEnabled(true);
+        triggerRockToggleFX(state.portal.x, state.portal.y);
+      });
+      document.getElementById('testCycleBtn').addEventListener('click', () => {
+        if (!state.gesture.enabled) setGestureEnabled(true);
+        triggerNextFilter(state.portal.x, state.portal.y);
+      });
+      document.getElementById('testThumbUpBtn').addEventListener('click', () => {
+        if (!state.gesture.enabled) setGestureEnabled(true);
+        triggerThumbCloak(true, state.portal.x, state.portal.y);
+      });
+      document.getElementById('testThumbDownBtn').addEventListener('click', () => {
+        if (!state.gesture.enabled) setGestureEnabled(true);
+        triggerThumbCloak(false, state.portal.x, state.portal.y);
+      });
+      document.getElementById('demoAutoGestureBtn').addEventListener('click', () => {
+        state.gesture.demoAuto = !state.gesture.demoAuto;
+        const btn = document.getElementById('demoAutoGestureBtn');
+        btn.textContent = state.gesture.demoAuto ? 'Demo Auto Gestures: ON' : 'Demo Auto Gestures: OFF';
+        btn.className = state.gesture.demoAuto
+          ? 'py-1.5 px-2.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 transition'
+          : 'py-1.5 px-2.5 rounded-lg bg-[#1c1c28] border border-white/10 text-[11px] font-medium text-zinc-400 hover:text-white transition';
+        if (state.gesture.enabled && state.source === 'demo') {
+          document.getElementById('gestureLiveStatus').textContent = state.gesture.demoAuto ? 'Demo Hands Tracking' : 'Demo Ready';
+        }
+      });
+
+      // =========================================================================
+      // LIVE OUT: clean, UI-free window for OBS Virtual Camera (Meet / WhatsApp / Chrome)
+      // =========================================================================
+      const liveCanvas = document.createElement('canvas');
+      liveCanvas.width = W; liveCanvas.height = H;
+      const liveCtx = liveCanvas.getContext('2d', { willReadFrequently: true });
+      let bridgeOn = false, lastBridgePush = 0;
+      let liveWin = null;
+      function liveOpen() { return !!(liveWin && !liveWin.closed); }
+      document.getElementById('liveOutBtn').addEventListener('click', () => {
+        if (window.kromaBridge) return; // desktop app: frames go straight to the virtual camera
+        if (liveOpen()) { liveWin.focus(); return; }
+        liveWin = window.open('', 'kroma_live_out', 'popup=yes,width=960,height=540');
+        if (!liveWin) { showToast('Popup blocked: allow popups for this page, then click Live Out again'); return; }
+        const d = liveWin.document;
+        d.title = 'KROMA LIVE OUT';
+        d.body.style.cssText = 'margin:0;background:#000;overflow:hidden;cursor:none';
+        const v = d.createElement('video');
+        v.style.cssText = 'width:100vw;height:100vh;object-fit:contain;display:block';
+        v.muted = true; v.autoplay = true; v.playsInline = true;
+        v.srcObject = liveCanvas.captureStream(30);
+        d.body.appendChild(v);
+        v.play().catch(() => {});
+        state.mirror = false; // others should not see a mirrored (text-reversed) picture
+        showToast('Live Out open. Capture that window in OBS, then Start Virtual Camera');
+      });
+
+      // Desktop app: stream every frame to the Windows virtual camera "KROMA Camera"
+      if (window.kromaBridge) {
+        const lbl = document.getElementById('liveOutLabel');
+        const setVcam = (st) => {
+          if (st.state === 'ready') { bridgeOn = true; lbl.textContent = 'VCam ON: choose "KROMA Camera"'; }
+          else if (st.state === 'starting') { lbl.textContent = 'VCam: starting...'; }
+          else { bridgeOn = false; lbl.textContent = 'VCam error'; showToast('Virtual camera: ' + (st.message || st.state)); }
+        };
+        window.kromaBridge.onStatus(setVcam);
+        window.kromaBridge.getStatus().then(setVcam);
+        state.mirror = false; // other people must not receive a mirrored picture
+        setTimeout(() => document.getElementById('srcWebcamBtn').click(), 600);
+      }
+
+      // Initialize Icons & Start Loop
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+      updateBadges();
+      requestAnimationFrame(renderFrame);
+    })();
+  </script>
+</body>
+</html>

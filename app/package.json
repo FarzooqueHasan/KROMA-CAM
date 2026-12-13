@@ -1,0 +1,29 @@
+{
+  "name": "kroma-cam",
+  "productName": "KROMA CAM",
+  "version": "1.0.0",
+  "description": "KROMA CAM smart camera studio with a built-in Windows 11 virtual camera",
+  "main": "main.js",
+  "author": "KROMA CAM",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.kromacam.app",
+    "productName": "KROMA CAM",
+    "files": ["main.js", "preload.js", "kroma_cam.html"],
+    "extraResources": [{ "from": "native", "to": "native" }],
+    "win": { "target": "nsis" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": false,
+      "include": "installer.nsh"
+    }
+  }
+}

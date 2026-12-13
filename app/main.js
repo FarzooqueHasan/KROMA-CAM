@@ -1,0 +1,71 @@
+const { app, BrowserWindow, ipcMain, session } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
+
+// Keep rendering when the window is covered, minimized or in the background.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
+if (!app.requestSingleInstanceLock()) app.quit();
+
+const FRAME_BYTES = 960 * 540 * 4;
+let win = null, host = null, hostReady = false;
+let lastStatus = { state: 'starting' };
+
+function setStatus(s) {
+  lastStatus = s;
+  if (win && !win.isDestroyed()) win.webContents.send('vcam-status', s);
+}
+
+function startHost() {
+  const dir = app.isPackaged ? path.join(process.resourcesPath, 'native') : path.join(__dirname, 'native');
+  const exe = path.join(dir, 'kromacam_host.exe');
+  if (!fs.existsSync(exe)) return setStatus({ state: 'error', message: 'kromacam_host.exe not found' });
+
+  host = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  let buf = '';
+  host.stdout.on('data', (d) => {
+    buf += d.toString();
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (line === 'READY') { hostReady = true; setStatus({ state: 'ready' }); }
+      else if (line.startsWith('ERROR')) setStatus({ state: 'error', message: line });
+    }
+  });
+  host.stderr.on('data', (d) => console.error('[host]', d.toString()));
+  host.stdin.on('error', () => {});
+  host.on('exit', (code) => {
+    hostReady = false; host = null;
+    if (lastStatus.state !== 'error') setStatus({ state: 'stopped', message: 'host exited (' + code + ')' });
+  });
+}
+
+ipcMain.on('frame', (_e, data) => {
+  if (!host || !hostReady || !host.stdin.writable) return;
+  if (data.byteLength !== FRAME_BYTES) return;
+  if (host.stdin.writableLength > FRAME_BYTES * 2) return; // host is behind: drop frame
+  host.stdin.write(Buffer.from(data));
+});
+ipcMain.handle('vcam-get-status', () => lastStatus);
+
+app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media'));
+  session.defaultSession.setPermissionCheckHandler((_wc, perm) => perm === 'media');
+
+  win = new BrowserWindow({
+    width: 1500, height: 900, backgroundColor: '#09090c', title: 'KROMA CAM', autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
+    },
+  });
+  win.loadFile(path.join(__dirname, 'kroma_cam.html'));
+  startHost();
+});
+
+app.on('before-quit', () => { if (host) { try { host.stdin.end(); } catch (_) {} } });
+app.on('window-all-closed', () => app.quit());
