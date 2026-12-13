@@ -8,6 +8,13 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
+// Enforce GPU hardware acceleration for 24+ FPS real-time filters and hand tracking.
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('enable-accelerated-video-decode');
+app.commandLine.appendSwitch('enable-webgl');
+
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const FRAME_BYTES = 960 * 540 * 4;
@@ -57,10 +64,18 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => perm === 'media');
 
   win = new BrowserWindow({
-    width: 1500, height: 900, backgroundColor: '#09090c', title: 'KROMA CAM', autoHideMenuBar: true,
+    width: 1440,
+    height: 880,
+    minWidth: 1020,
+    minHeight: 640,
+    backgroundColor: '#f2ede4',
+    title: 'KROMA CAM — TheWhales India',
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
     },
   });
   win.loadFile(path.join(__dirname, 'kroma_cam.html'));

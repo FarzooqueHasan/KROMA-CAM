@@ -1,10 +1,10 @@
 {
   "name": "kroma-cam",
   "productName": "KROMA CAM",
-  "version": "1.0.0",
-  "description": "KROMA CAM smart camera studio with a built-in Windows 11 virtual camera",
+  "version": "1.0.4",
+  "description": "KROMA CAM smart camera studio with built-in Windows 11 virtual camera by TheWhales India",
   "main": "main.js",
-  "author": "KROMA CAM",
+  "author": "TheWhales India",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win --x64 --publish never"
@@ -14,16 +14,24 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.kromacam.app",
+    "appId": "in.thewhales.kromacam",
     "productName": "KROMA CAM",
+    "copyright": "Copyright © 2026 TheWhales India",
     "files": ["main.js", "preload.js", "kroma_cam.html"],
     "extraResources": [{ "from": "native", "to": "native" }],
-    "win": { "target": "nsis" },
+    "win": {
+      "target": "nsis",
+      "publisherName": "TheWhales India",
+      "legalTrademarks": "TheWhales India"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": true,
       "allowToChangeInstallationDirectory": false,
-      "include": "installer.nsh"
+      "include": "installer.nsh",
+      "shortcutName": "KROMA CAM",
+      "uninstallDisplayName": "KROMA CAM (TheWhales India)",
+      "artifactName": "KROMA-CAM-Setup-${version}-TheWhalesIndia.${ext}"
     }
   }
 }

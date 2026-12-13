@@ -1,23 +1,76 @@
 name: build-kroma-cam
+
 on:
   workflow_dispatch: {}
   push:
     branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-kroma-cam-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read app version from package.json
+        id: meta
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw app/package.json | ConvertFrom-Json
+          $ver = $pkg.version
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "tag=v$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Building KROMA CAM v$ver"
+
+      - name: Configure MSVC toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
       - name: Build virtual camera source + host
         shell: cmd
         run: build_native.bat
-      - name: Build installer
+
+      - name: Build Windows installer
         shell: cmd
         run: build_installer.bat
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload installer build artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: KromaCam-Setup
+          name: KromaCam-Setup-v${{ steps.meta.outputs.version }}
           path: app/dist/*.exe
+
+      - name: Move or create version tag on current commit
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "${{ steps.meta.outputs.tag }}" HEAD
+          git push origin "refs/tags/${{ steps.meta.outputs.tag }}" --force
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: KROMA CAM ${{ steps.meta.outputs.tag }}
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            app/dist/*.exe
+            app/dist/*.blockmap
+          fail_on_unmatched_files: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

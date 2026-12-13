@@ -1,44 +1,71 @@
-# KROMA CAM with built-in Windows 11 virtual camera
+# KROMA CAM — Smart Virtual Camera Studio
 
-Installs one app. It adds a camera called **KROMA Camera** that Chrome, Google Meet, Zoom,
-WhatsApp Desktop and the Windows Camera app can select. No OBS needed.
+**Publisher:** TheWhales India  
+**Version:** 1.0.4  
+**Platform:** Windows 11 (x64)
 
-How it works: the app (Electron) renders your filtered video and sends each frame to
-`kromacam_host.exe`, which registers the camera with Windows (MFCreateVirtualCamera) and puts the
-frames in shared memory. `VCamSampleSource.dll` (a Media Foundation source loaded by Windows'
-Frame Server, based on Simon Mourier's MIT-licensed VCamSample) reads them and serves them to apps.
+KROMA CAM installs as a single desktop application and registers a native Windows 11 virtual camera named **KROMA Camera**. Google Meet, Zoom, Chrome, WhatsApp Desktop, and the Windows Camera app can select it directly—no OBS required.
 
-## Build the installer (pick one)
+---
 
-**A. GitHub Actions (nothing to install locally).** Push this folder to a GitHub repo,
-open Actions > build-kroma-cam > Run workflow, then download the `KromaCam-Setup` artifact.
+## 1. Installation & First-Time Walkthrough
 
-**B. Locally.** Install Visual Studio 2022 Build Tools (workload "Desktop development with C++"
-and a Windows 11 SDK) and Node.js 20+. Open "x64 Native Tools Command Prompt for VS 2022", then:
+1. Download and run **`KROMA-CAM-Setup-1.0.4-TheWhalesIndia.exe`**.
+2. When prompted:
+   > **"Do you trust FHasan (TWIN) with this installation?"**
+   Click **Yes** to continue (or **No** to cancel).
+3. Approve the Windows Administrator prompt so `VCamSampleSource.dll` registers once in Program Files.
+4. Launch **KROMA CAM**. On first open, an **on-screen guided tour** automatically walks you through:
+   - Selecting **KROMA Camera** in your call apps
+   - Picking filters & moving/resizing the Portal Ring
+   - **Auto-Capturing your empty background (5s)** for Cloak View (saved automatically across restarts until you capture it again)
+   - Using the collision-free hand gestures (enabled by default)
 
-    build_native.bat
-    build_installer.bat
+---
 
-(With Visual Studio 2026 use `build_native.bat v145`.) Result: `app\dist\KROMA CAM Setup 1.0.0.exe`.
+## 2. Defaults & Performance
 
-## Install and use
-1. Run the setup (approve the admin prompt: it registers the camera source once).
-2. Start **KROMA CAM**. The top bar shows `VCam ON: choose "KROMA Camera"`; the webcam starts automatically.
-3. In Meet / Zoom / WhatsApp / Chrome / Camera, pick **KROMA Camera** as the camera.
-4. Keep KROMA CAM running (minimizing is fine). Closing it removes the camera.
+- **Mirror:** ON by default (toggleable anytime from the bottom bar).
+- **Hand Gestures:** ON by default.
+- **Hardware Acceleration:** GPU rasterization, WebGL, and accelerated video decoding are enabled by default in Electron to keep frame rates at **24+ FPS**.
+- **Low-FPS Protection:** If your system drops below **24 FPS**, KROMA CAM automatically engages adaptive Turbo scaling; if FPS drops below **10 FPS** for several seconds, an on-screen prompt lets you switch to Turbo Mode or pause hand tracking with one click.
 
-Test order if something is off: Windows Camera app, then Chrome (webcamtests.com), then Meet, Zoom, WhatsApp.
+---
+
+## 3. Collision-Free Hand Gestures
+
+| Gesture | Action |
+| :--- | :--- |
+| **Pinch & Drag (`🤏`)** | Resize the Portal Ring (1 hand or 2 hands) |
+| **Rock-On (`🤘`)** | Toggle Filter Effect On / Off |
+| **Peace Sign (`✌️`)** | Switch to the Next Filter (14 modes) |
+| **Thumbs Up (`👍`)** | Toggle **Cloak View** On (instant) and Off (**3000 ms / 3-second delay** so you can step back in smoothly) |
+
+*Note: The circular Portal Ring automatically hides whenever Cloak View is active or when the filter is turned off.*
+
+---
+
+## 4. Building the Installer
+
+### Option A — GitHub Actions (No local tools needed)
+Push this `KromaCam` folder to GitHub, open **Actions → build-kroma-cam → Run workflow**, and download the **`KromaCam-Setup`** artifact.
+
+### Option B — Build Locally on Windows
+Install **Visual Studio 2022 Build Tools** (*Desktop development with C++* + Windows 11 SDK) and **Node.js 20+**. In **x64 Native Tools Command Prompt for VS 2022**, run:
+```bat
+build_native.bat
+build_installer.bat
+```
+Result: `app\dist\KROMA-CAM-Setup-1.0.4-TheWhalesIndia.exe`.
+
+---
 
 ## Troubleshooting
-- Top bar says `VCam error ... 0x80070005`: the DLL is not readable by Windows' Frame Server. Install to
-  Program Files (the installer does) and do not run a copy from your user folder.
-- `create-camera` error: not Windows 11, or `regsvr32` did not run (reinstall as admin).
-- Black or "Open the KROMA CAM app" picture in a call app: close and reopen the camera in that app.
-- Debug traces: ETW provider GUID 964d4572-adb9-4f3a-8170-fcbecec27467 (view with TraceSpy).
+- **Test order if a call app shows a black feed:** Windows Camera app → Chrome (`webcamtests.com`) → Google Meet → Zoom → WhatsApp Desktop.
+- **Keep KROMA CAM minimized** during calls; closing it removes `KROMA Camera`.
+- **`VCam error 0x80070005`**: Run the installed copy from `Program Files`, not a copied user folder.
+- **License:** Virtual camera source derived from Simon Mourier's MIT-licensed `VCamSample` (`native/source/LICENSE-VCamSample.txt`).
 
-## Limits
-- Output is 960x540 upscaled to 1280x720.
-- The upstream sample documents a case where Microsoft Teams shows the camera locally but the other
-  side does not receive it. Not tested here with Zoom/Meet/WhatsApp.
-- Webcam audio is not handled (your microphone stays whatever the call app uses).
-- Licenses: native/source/LICENSE-VCamSample.txt (MIT).
+## Auto-Release on Commit (GitHub Actions)
+- Pushing any commit to `main` automatically builds the native virtual camera (`kromacam_host.exe` + `VCamSampleSource.dll`) and the Windows installer, moves/creates the `v1.0.4` tag, and creates or updates the **KROMA CAM v1.0.4** GitHub Release with the latest `.exe` attached.
+- To publish a new version later, bump `"version"` in `app/package.json` and push to `main`.
