@@ -143,9 +143,12 @@ HRESULT FrameGenerator::Generate(IMFSample* sample, REFGUID format, IMFSample** 
 		}
 		if (!drawn)
 		{
-			static const wchar_t msg[] = L"KROMA CAM
-Open the KROMA CAM app to start";
-			_renderTarget->DrawText(msg, (UINT32)(_countof(msg) - 1), _textFormat.get(), D2D1::RectF(0, 0, (float)_width, (float)_height), _whiteBrush.get());
+			static const wchar_t msg[] = L"KROMA CAM\nOpen the KROMA CAM app to start";
+			wil::com_ptr_nothrow<IDWriteTextLayout> layout;
+			if (SUCCEEDED(_dwrite->CreateTextLayout(msg, (UINT32)(_countof(msg) - 1), _textFormat.get(), (FLOAT)_width, (FLOAT)_height, &layout)))
+			{
+				_renderTarget->DrawTextLayout(D2D1::Point2F(0, 0), layout.get(), _whiteBrush.get());
+			}
 		}
 		_renderTarget->EndDraw();
 	}

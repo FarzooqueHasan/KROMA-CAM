@@ -15,7 +15,7 @@ if errorlevel 1 (
 )
 "%NUGET%" restore native\source\packages.config -PackagesDirectory native\packages || exit /b 1
 
-msbuild native\source\VCamSampleSource.vcxproj /nologo /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=%TOOLSET% /p:OutDir="%~dp0native\out\" || exit /b 1
+msbuild native\source\VCamSampleSource.vcxproj /nologo /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=%TOOLSET% /p:OutDir="%~dp0native\out\\" || exit /b 1
 
 pushd native\host
 cl /nologo /O2 /EHsc /MT /DUNICODE /D_UNICODE kromacam_host.cpp /Fe:..\out\kromacam_host.exe /link mfplat.lib mf.lib mfuuid.lib mfsensorgroup.lib ole32.lib || (popd & exit /b 1)
