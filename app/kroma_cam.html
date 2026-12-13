@@ -1550,6 +1550,24 @@
       const liveCanvas = document.createElement('canvas'); liveCanvas.width = W; liveCanvas.height = H;
       const liveCtx = liveCanvas.getContext('2d', { willReadFrequently: true });
       let bridgeOn = false, lastBridgePush = 0;
+      // Browser (Mac/any OS) mode: "Live Out" popup = clean video-only window to capture in OBS
+      let liveWin = null;
+      function liveOpen() { return !!(liveWin && !liveWin.closed); }
+      function openLiveOut() {
+        if (liveOpen()) { liveWin.focus(); return; }
+        liveWin = window.open('', 'kroma_live_out', 'popup=yes,width=960,height=540');
+        if (!liveWin) { showToast('Popup blocked: allow popups for this page, then click Live Out again'); return; }
+        const d = liveWin.document;
+        d.title = 'KROMA LIVE OUT';
+        d.body.style.cssText = 'margin:0;background:#000;overflow:hidden;cursor:none';
+        const v = d.createElement('video');
+        v.style.cssText = 'width:100vw;height:100vh;object-fit:contain;display:block';
+        v.muted = true; v.autoplay = true; v.playsInline = true;
+        v.srcObject = liveCanvas.captureStream(30);
+        d.body.appendChild(v);
+        v.play().catch(() => {});
+        showToast('Live Out open. Capture that window in OBS, then Start Virtual Camera');
+      }
 
       function drawCover(ctx, media, tw, th) {
         const mw = media.videoWidth || media.naturalWidth || tw, mh = media.videoHeight || media.naturalHeight || th;
@@ -1612,10 +1630,10 @@
 
           // Stream to Windows 11 Virtual Camera
           const bridgeInterval = state.turboMode ? 40 : 30;
-          if (bridgeOn && now - lastBridgePush >= bridgeInterval) {
+          if ((bridgeOn || liveOpen()) && now - lastBridgePush >= bridgeInterval) {
             lastBridgePush = now;
             liveCtx.drawImage(outputCanvas, 0, 0, W, H);
-            window.kromaBridge.sendFrame(liveCtx.getImageData(0, 0, W, H).data.buffer);
+            if (bridgeOn) window.kromaBridge.sendFrame(liveCtx.getImageData(0, 0, W, H).data.buffer);
           }
 
           // Hand Gesture inference (throttled further in Turbo mode to stay >= 24 FPS)
@@ -2053,6 +2071,12 @@
         };
         window.kromaBridge.onStatus(setVcam);
         window.kromaBridge.getStatus().then(setVcam);
+      } else {
+        const pill = document.getElementById('vcamPill');
+        document.getElementById('vcamLabel').textContent = 'Live Out for OBS';
+        pill.style.cursor = 'pointer';
+        pill.title = 'Open a clean video-only window to capture in OBS Virtual Camera';
+        pill.addEventListener('click', openLiveOut);
       }
 
       if (window.lucide) window.lucide.createIcons();

@@ -1,0 +1,32 @@
+# Publishes KROMA CAM as a normal website (no install, so macOS Gatekeeper is never involved).
+# One-time setup: GitHub repo > Settings > Pages > Source: "GitHub Actions".
+# (GitHub Free only serves Pages from public repositories.)
+name: publish-web
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["app/kroma_cam.html", ".github/workflows/pages.yml"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir _site
+          cp app/kroma_cam.html _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: deployment
+        uses: actions/deploy-pages@v4
