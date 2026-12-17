@@ -3,7 +3,7 @@ name: build-kroma-cam-rust
 on:
   workflow_dispatch: {}
   push:
-    branches: [main]
+    branches: [rust]
 
 permissions:
   contents: write
