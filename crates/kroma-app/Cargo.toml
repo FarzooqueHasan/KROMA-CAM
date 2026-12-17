@@ -8,3 +8,4 @@ eframe = "0.29"
 egui = "0.29"
 kroma-core = { path = "../kroma-core" }
 nokhwa = { version = "0.10", features = ["input-native"] }
+tract-onnx = "=0.21.17"

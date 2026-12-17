@@ -1,10 +1,30 @@
-use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use kroma_core::{FRAME_BYTES, FRAME_H, FRAME_W};
+use tract_onnx::prelude::*;
 
-const GW: usize = 160;
-const GH: usize = 90;
+const PALM_MODEL_FILE: &str = "palm_detection_mediapipe_2023feb.onnx";
+const HAND_MODEL_FILE: &str = "handpose_estimation_mediapipe_2023feb.onnx";
+
+const PALM_IN: usize = 192;
+const HAND_IN: usize = 224;
+const PALM_SCORE_THRESH: f32 = 0.55;
+const PALM_NMS_THRESH: f32 = 0.30;
+const HAND_CONF_THRESH: f32 = 0.72;
+
+pub const HAND_CONNECTIONS: [(usize, usize); 21] = [
+    (0, 1), (1, 2), (2, 3), (3, 4),
+    (0, 5), (5, 6), (6, 7), (7, 8),
+    (5, 9), (9, 10), (10, 11), (11, 12),
+    (9, 13), (13, 14), (14, 15), (15, 16),
+    (13, 17), (17, 18), (18, 19), (19, 20),
+    (0, 17),
+];
+
+type TractRunnable = SimplePlan<TypedFact, Box<dyn TypedOp>, Graph<TypedFact, Box<dyn TypedOp>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DetectedPose {
@@ -12,7 +32,6 @@ pub enum DetectedPose {
     ThumbsUp,
     Peace,
     RockOn,
-    TwoHandResize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,19 +43,14 @@ pub enum GestureAction {
 }
 
 #[derive(Debug, Clone)]
-pub struct HandBlob {
-    pub cx: f32,
-    pub cy: f32,
-    pub min_x: f32,
-    pub min_y: f32,
-    pub max_x: f32,
-    pub max_y: f32,
-    pub tips: Vec<(f32, f32)>,
+pub struct HandSkeleton {
+    pub landmarks: [(f32, f32); 21], // normalized 0..1 screen coords
+    pub palm_center: (f32, f32),
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct GestureTelemetry {
-    pub hands: Vec<HandBlob>,
+    pub hands: Vec<HandSkeleton>,
     pub pose: Option<&'static str>,
     pub hold_progress: f32, // 0.0 .. 1.0
     pub hold_pos: (f32, f32),
@@ -68,7 +82,518 @@ impl Default for GestureConfig {
     }
 }
 
-pub struct GestureEngine {
+struct SharedState {
+    cfg: GestureConfig,
+    current_radius: f32,
+    telemetry: GestureTelemetry,
+    pending_action: Option<GestureAction>,
+}
+
+/// Asynchronous background MediaPipe 21-keypoint hand tracking worker.
+/// Runs ONNX inference off the main UI/GPU thread so KROMA CAM stays locked at 60 FPS.
+pub struct GestureWorker {
+    shared: Arc<Mutex<SharedState>>,
+}
+
+impl GestureWorker {
+    pub fn spawn(latest_cam: Arc<Mutex<Vec<u8>>>) -> Self {
+        let shared = Arc::new(Mutex::new(SharedState {
+            cfg: GestureConfig::default(),
+            current_radius: 0.38,
+            telemetry: GestureTelemetry {
+                status: "Loading MediaPipe Hand AI...".into(),
+                ..Default::default()
+            },
+            pending_action: None,
+        }));
+
+        let shared_bg = Arc::clone(&shared);
+        thread::spawn(move || worker_loop(latest_cam, shared_bg));
+
+        Self { shared }
+    }
+
+    pub fn sync(
+        &self,
+        cfg: &GestureConfig,
+        current_radius: f32,
+    ) -> (GestureTelemetry, Option<GestureAction>) {
+        if let Ok(mut st) = self.shared.lock() {
+            st.cfg = cfg.clone();
+            st.current_radius = current_radius;
+            let tel = st.telemetry.clone();
+            let act = st.pending_action.take();
+            (tel, act)
+        } else {
+            (GestureTelemetry::default(), None)
+        }
+    }
+}
+
+fn find_model_paths() -> Option<(PathBuf, PathBuf)> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            dirs.push(parent.join("models"));
+        }
+    }
+    dirs.push(PathBuf::from("models"));
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        dirs.push(PathBuf::from(appdata).join("KromaCam").join("models"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(PathBuf::from(home).join(".config").join("KromaCam").join("models"));
+    }
+
+    for dir in dirs {
+        let palm = dir.join(PALM_MODEL_FILE);
+        let hand = dir.join(HAND_MODEL_FILE);
+        if palm.exists() && hand.exists() {
+            return Some((palm, hand));
+        }
+    }
+    None
+}
+
+fn load_onnx(path: &Path) -> TractResult<TractRunnable> {
+    tract_onnx::onnx()
+        .model_for_path(path)?
+        .into_optimized()?
+        .into_runnable()
+}
+
+fn generate_ssd_anchors() -> Vec<(f32, f32)> {
+    let mut anchors = Vec::with_capacity(2016);
+    for (grid, repeats) in [(24usize, 2usize), (12usize, 6usize)] {
+        for y in 0..grid {
+            let cy = (y as f32 + 0.5) / grid as f32;
+            for x in 0..grid {
+                let cx = (x as f32 + 0.5) / grid as f32;
+                for _ in 0..repeats {
+                    anchors.push((cx, cy));
+                }
+            }
+        }
+    }
+    anchors
+}
+
+fn worker_loop(latest_cam: Arc<Mutex<Vec<u8>>>, shared: Arc<Mutex<SharedState>>) {
+    let Some((palm_path, hand_path)) = find_model_paths() else {
+        if let Ok(mut st) = shared.lock() {
+            st.telemetry.status = "Missing models/*.onnx — reinstall v2.2".into();
+        }
+        return;
+    };
+
+    let palm_model = match load_onnx(&palm_path) {
+        Ok(m) => m,
+        Err(e) => {
+            if let Ok(mut st) = shared.lock() {
+                st.telemetry.status = format!("Palm model error: {e}");
+                }
+            return;
+        }
+    };
+
+    let hand_model = match load_onnx(&hand_path) {
+        Ok(m) => m,
+        Err(e) => {
+            if let Ok(mut st) = shared.lock() {
+                st.telemetry.status = format!("Hand model error: {e}");
+                }
+            return;
+        }
+    };
+
+    if let Ok(mut st) = shared.lock() {
+        st.telemetry.status = "MediaPipe AI Ready — show hand".into();
+    }
+
+    let anchors = generate_ssd_anchors();
+    let mut frame_copy = vec![0u8; FRAME_BYTES];
+    let mut tracker = GestureStateMachine::new();
+
+    loop {
+        let (cfg, current_radius) = {
+            if let Ok(st) = shared.lock() {
+                (st.cfg.clone(), st.current_radius)
+            } else {
+                thread::sleep(Duration::from_millis(50));
+                continue;
+            }
+        };
+
+        if !cfg.enabled {
+            tracker.reset_all();
+            if let Ok(mut st) = shared.lock() {
+                st.telemetry = GestureTelemetry {
+                    status: "Gestures Paused".into(),
+                    ..Default::default()
+                };
+            }
+            thread::sleep(Duration::from_millis(80));
+            continue;
+        }
+
+        // Snapshot latest camera RGBA frame quickly without holding lock during inference
+        let copied = if let Ok(cam) = latest_cam.lock() {
+            if cam.len() == FRAME_BYTES {
+                frame_copy.copy_from_slice(&cam);
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+
+        if !copied {
+            thread::sleep(Duration::from_millis(30));
+            continue;
+        }
+
+        let raw_hands = detect_hands(&palm_model, &hand_model, &anchors, &frame_copy, cfg.mirror);
+        let (tel, action) = tracker.update(raw_hands, &cfg, current_radius);
+
+        if let Ok(mut st) = shared.lock() {
+            st.telemetry = tel;
+            if let Some(act) = action {
+                st.pending_action = Some(act);
+            }
+        }
+
+        // ~15-20 Hz cadence keeps CPU usage low while feeling instant
+        thread::sleep(Duration::from_millis(28));
+    }
+}
+
+#[derive(Clone)]
+struct PalmDet {
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+    kps: [(f32, f32); 7],
+    score: f32,
+}
+
+fn sample_rgb_bilinear(rgba: &[u8], x: f32, y: f32, mirror: bool) -> [f32; 3] {
+    let w = FRAME_W as f32;
+    let h = FRAME_H as f32;
+    if x < 0.0 || y < 0.0 || x >= w || y >= h {
+        return [0.0, 0.0, 0.0];
+    }
+    let sx = if mirror { (w - 1.0 - x).clamp(0.0, w - 1.0) } else { x };
+    let sy = y.clamp(0.0, h - 1.0);
+    let x0 = sx.floor() as usize;
+    let y0 = sy.floor() as usize;
+    let x1 = (x0 + 1).min(FRAME_W as usize - 1);
+    let y1 = (y0 + 1).min(FRAME_H as usize - 1);
+    let fx = sx - x0 as f32;
+    let fy = sy - y0 as f32;
+
+    let i00 = (y0 * FRAME_W as usize + x0) * 4;
+    let i10 = (y0 * FRAME_W as usize + x1) * 4;
+    let i01 = (y1 * FRAME_W as usize + x0) * 4;
+    let i11 = (y1 * FRAME_W as usize + x1) * 4;
+
+    let mut out = [0.0f32; 3];
+    for c in 0..3 {
+        let top = rgba[i00 + c] as f32 * (1.0 - fx) + rgba[i10 + c] as f32 * fx;
+        let bot = rgba[i01 + c] as f32 * (1.0 - fx) + rgba[i11 + c] as f32 * fx;
+        out[c] = (top * (1.0 - fy) + bot * fy) / 255.0;
+    }
+    out
+}
+
+fn iou(a: &PalmDet, b: &PalmDet) -> f32 {
+    let ix1 = a.x1.max(b.x1);
+    let iy1 = a.y1.max(b.y1);
+    let ix2 = a.x2.min(b.x2);
+    let iy2 = a.y2.min(b.y2);
+    let iw = (ix2 - ix1).max(0.0);
+    let ih = (iy2 - iy1).max(0.0);
+    let inter = iw * ih;
+    let area_a = (a.x2 - a.x1).max(0.0) * (a.y2 - a.y1).max(0.0);
+    let area_b = (b.x2 - b.x1).max(0.0) * (b.y2 - b.y1).max(0.0);
+    inter / (area_a + area_b - inter + 1e-6)
+}
+
+fn detect_hands(
+    palm_model: &TractRunnable,
+    hand_model: &TractRunnable,
+    anchors: &[(f32, f32)],
+    rgba: &[u8],
+    mirror: bool,
+) -> Vec<HandSkeleton> {
+    let orig_w = FRAME_W as f32;
+    let orig_h = FRAME_H as f32;
+    let ratio = (PALM_IN as f32 / orig_w).min(PALM_IN as f32 / orig_h);
+    let scaled_w = (orig_w * ratio).round() as usize;
+    let scaled_h = (orig_h * ratio).round() as usize;
+    let pad_left = (PALM_IN - scaled_w) / 2;
+    let pad_top = (PALM_IN - scaled_h) / 2;
+
+    // 1. Build 192x192 letterboxed RGB NHWC tensor for Palm Detector
+    let mut palm_buf = vec![0.0f32; PALM_IN * PALM_IN * 3];
+    for py in 0..scaled_h {
+        let dst_y = pad_top + py;
+        let src_y = (py as f32 + 0.5) / ratio;
+        for px in 0..scaled_w {
+            let dst_x = pad_left + px;
+            let src_x = (px as f32 + 0.5) / ratio;
+            let rgb = sample_rgb_bilinear(rgba, src_x, src_y, mirror);
+            let idx = (dst_y * PALM_IN + dst_x) * 3;
+            palm_buf[idx] = rgb[0];
+            palm_buf[idx + 1] = rgb[1];
+            palm_buf[idx + 2] = rgb[2];
+        }
+    }
+
+    let palm_tensor: Tensor = match tract_ndarray::Array4::from_shape_vec((1, PALM_IN, PALM_IN, 3), palm_buf) {
+        Ok(arr) => arr.into(),
+        Err(_) => return Vec::new(),
+    };
+
+    let palm_out = match palm_model.run(tvec!(palm_tensor.into())) {
+        Ok(o) if o.len() >= 2 => o,
+        _ => return Vec::new(),
+    };
+
+    let o0: Vec<f32> = match palm_out[0].to_array_view::<f32>() {
+        Ok(v) => v.iter().copied().collect(),
+        Err(_) => return Vec::new(),
+    };
+    let o1: Vec<f32> = match palm_out[1].to_array_view::<f32>() {
+        Ok(v) => v.iter().copied().collect(),
+        Err(_) => return Vec::new(),
+    };
+
+    // Robustly identify regressors [2016*18] vs scores [2016] regardless of output ordering
+    let (regs, scores) = if o0.len() == 2016 * 18 && o1.len() == 2016 {
+        (&o0, &o1)
+    } else if o1.len() == 2016 * 18 && o0.len() == 2016 {
+        (&o1, &o0)
+    } else {
+        return Vec::new();
+    };
+
+    let scale = orig_w.max(orig_h);
+    let pad_bias_x = pad_left as f32 / ratio;
+    let pad_bias_y = pad_top as f32 / ratio;
+    let inv_in = 1.0 / PALM_IN as f32;
+
+    let mut candidates: Vec<PalmDet> = Vec::new();
+    for (i, &(ax, ay)) in anchors.iter().enumerate() {
+        let logit = scores[i].clamp(-40.0, 40.0);
+        let score = 1.0 / (1.0 + (-logit).exp());
+        if score < PALM_SCORE_THRESH {
+            continue;
+        }
+        let base = i * 18;
+        let cx = ax + regs[base] * inv_in;
+        let cy = ay + regs[base + 1] * inv_in;
+        let bw = regs[base + 2] * inv_in;
+        let bh = regs[base + 3] * inv_in;
+
+        let x1 = (cx - bw * 0.5) * scale - pad_bias_x;
+        let y1 = (cy - bh * 0.5) * scale - pad_bias_y;
+        let x2 = (cx + bw * 0.5) * scale - pad_bias_x;
+        let y2 = (cy + bh * 0.5) * scale - pad_bias_y;
+
+        let mut kps = [(0.0f32, 0.0f32); 7];
+        for k in 0..7 {
+            let kx = (ax + regs[base + 4 + k * 2] * inv_in) * scale - pad_bias_x;
+            let ky = (ay + regs[base + 4 + k * 2 + 1] * inv_in) * scale - pad_bias_y;
+            kps[k] = (kx, ky);
+        }
+
+        candidates.push(PalmDet { x1, y1, x2, y2, kps, score });
+    }
+
+    candidates.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    let mut palms: Vec<PalmDet> = Vec::new();
+    for cand in candidates {
+        if palms.iter().all(|kept| iou(kept, &cand) < PALM_NMS_THRESH) {
+            palms.push(cand);
+            if palms.len() >= 2 {
+                break;
+            }
+        }
+    }
+
+    // 2. Run 21-Keypoint Hand Landmark model on each detected palm
+    let mut hands = Vec::new();
+    for palm in &palms {
+        if let Some(skel) = run_hand_landmarks(hand_model, palm, rgba, mirror) {
+            hands.push(skel);
+        }
+    }
+    hands
+}
+
+fn run_hand_landmarks(
+    hand_model: &TractRunnable,
+    palm: &PalmDet,
+    rgba: &[u8],
+    mirror: bool,
+) -> Option<HandSkeleton> {
+    // Compute upright hand rotation from wrist (kp 0) -> middle finger MCP (kp 2)
+    let p1 = palm.kps[0];
+    let p2 = palm.kps[2];
+    let mut radians = std::f32::consts::FRAC_PI_2 - (-(p2.1 - p1.1)).atan2(p2.0 - p1.0);
+    radians -= std::f32::consts::TAU
+        * ((radians + std::f32::consts::PI) / std::f32::consts::TAU).floor();
+
+    let alpha = radians.cos();
+    let beta = radians.sin();
+    let pcx = (palm.x1 + palm.x2) * 0.5;
+    let pcy = (palm.y1 + palm.y2) * 0.5;
+
+    // Rotate 7 palm keypoints into upright frame to get tight rotated bounding box
+    let mut rmin_x = f32::MAX;
+    let mut rmax_x = f32::MIN;
+    let mut rmin_y = f32::MAX;
+    let mut rmax_y = f32::MIN;
+    for &(kx, ky) in &palm.kps {
+        let dx = kx - pcx;
+        let dy = ky - pcy;
+        let rx = alpha * dx + beta * dy;
+        let ry = -beta * dx + alpha * dy;
+        rmin_x = rmin_x.min(rx);
+        rmax_x = rmax_x.max(rx);
+        rmin_y = rmin_y.min(ry);
+        rmax_y = rmax_y.max(ry);
+    }
+
+    let rw = (rmax_x - rmin_x).max(12.0);
+    let rh = (rmax_y - rmin_y).max(12.0);
+    // MediaPipe palm-to-hand box shift [0, -0.4] and enlarge 3.0x
+    let rcx = (rmin_x + rmax_x) * 0.5;
+    let rcy = (rmin_y + rmax_y) * 0.5 - 0.4 * rh;
+    let crop_side = (rw.max(rh) * 3.0).max(48.0);
+    let half_crop = crop_side * 0.5;
+
+    // Build 224x224 upright rotated RGB crop via single-pass inverse affine sampling
+    let mut hand_buf = vec![0.0f32; HAND_IN * HAND_IN * 3];
+    let inv_hand = 1.0 / HAND_IN as f32;
+    for v in 0..HAND_IN {
+        let ry = rcy - half_crop + (v as f32 + 0.5) * inv_hand * crop_side;
+        for u in 0..HAND_IN {
+            let rx = rcx - half_crop + (u as f32 + 0.5) * inv_hand * crop_side;
+            let src_x = alpha * rx - beta * ry + pcx;
+            let src_y = beta * rx + alpha * ry + pcy;
+            let rgb = sample_rgb_bilinear(rgba, src_x, src_y, mirror);
+            let idx = (v * HAND_IN + u) * 3;
+            hand_buf[idx] = rgb[0];
+            hand_buf[idx + 1] = rgb[1];
+            hand_buf[idx + 2] = rgb[2];
+        }
+    }
+
+    let hand_tensor: Tensor = tract_ndarray::Array4::from_shape_vec((1, HAND_IN, HAND_IN, 3), hand_buf)
+        .ok()?
+        .into();
+    let out = hand_model.run(tvec!(hand_tensor.into())).ok()?;
+    if out.len() < 2 {
+        return None;
+    }
+
+    let lm_raw: Vec<f32> = out[0].to_array_view::<f32>().ok()?.iter().copied().collect();
+    let conf_raw: Vec<f32> = out[1].to_array_view::<f32>().ok()?.iter().copied().collect();
+    if lm_raw.len() < 63 || conf_raw.is_empty() {
+        return None;
+    }
+
+    let conf = conf_raw[0];
+    if conf < HAND_CONF_THRESH {
+        return None;
+    }
+
+    let scale_back = crop_side * inv_hand;
+    let orig_w = FRAME_W as f32;
+    let orig_h = FRAME_H as f32;
+    let mut landmarks = [(0.0f32, 0.0f32); 21];
+
+    for i in 0..21 {
+        let lx = lm_raw[i * 3];
+        let ly = lm_raw[i * 3 + 1];
+        let rx = rcx + (lx - HAND_IN as f32 * 0.5) * scale_back;
+        let ry = rcy + (ly - HAND_IN as f32 * 0.5) * scale_back;
+        let ox = alpha * rx - beta * ry + pcx;
+        let oy = beta * rx + alpha * ry + pcy;
+        landmarks[i] = ((ox / orig_w).clamp(0.0, 1.0), (oy / orig_h).clamp(0.0, 1.0));
+    }
+
+    // Palm center = midpoint between wrist (0) and middle MCP (9)
+    let palm_center = (
+        (landmarks[0].0 + landmarks[9].0) * 0.5,
+        (landmarks[0].1 + landmarks[9].1) * 0.5,
+    );
+
+    Some(HandSkeleton {
+        landmarks,
+        palm_center,
+    })
+}
+
+fn dist2d(a: (f32, f32), b: (f32, f32)) -> f32 {
+    let dx = a.0 - b.0;
+    let dy = a.1 - b.1;
+    (dx * dx + dy * dy).sqrt()
+}
+
+fn classify_single_hand(lm: &[(f32, f32); 21], cfg: &GestureConfig) -> DetectedPose {
+    let wrist = lm[0];
+    let palm_size = dist2d(wrist, lm[9]).max(0.025);
+
+    let is_extended = |mcp: usize, pip: usize, tip: usize| -> bool {
+        let d_tip_w = dist2d(lm[tip], wrist);
+        let d_pip_w = dist2d(lm[pip], wrist);
+        let d_tip_m = dist2d(lm[tip], lm[mcp]);
+        d_tip_w > d_pip_w * 1.16 && d_tip_m > palm_size * 0.52
+    };
+
+    let is_curled = |pip: usize, tip: usize| -> bool {
+        dist2d(lm[tip], wrist) < dist2d(lm[pip], wrist) * 1.08
+    };
+
+    let idx_ext = is_extended(5, 6, 8);
+    let mid_ext = is_extended(9, 10, 12);
+    let rng_ext = is_extended(13, 14, 16);
+    let pnk_ext = is_extended(17, 18, 20);
+
+    let idx_curled = is_curled(6, 8);
+    let mid_curled = is_curled(10, 12);
+    let rng_curled = is_curled(14, 16);
+    let pnk_curled = is_curled(18, 20);
+
+    // 1. Thumbs Up: thumb tip pointing cleanly UP above IP, MCP, and index knuckle, while all 4 fingers curled
+    let thumb_up = lm[4].1 < lm[3].1 - palm_size * 0.10
+        && lm[3].1 < lm[2].1
+        && lm[4].1 < lm[5].1 - palm_size * 0.14
+        && dist2d(lm[4], lm[5]) > palm_size * 0.42;
+
+    if cfg.thumb_cloak_enabled && thumb_up && idx_curled && mid_curled && rng_curled && pnk_curled {
+        return DetectedPose::ThumbsUp;
+    }
+
+    // 2. Rock-On (Horns): Index + Pinky extended, Middle + Ring curled
+    if cfg.rock_enabled && idx_ext && pnk_ext && mid_curled && rng_curled {
+        return DetectedPose::RockOn;
+    }
+
+    // 3. Peace Sign (V): Index + Middle extended with clear V-spread, Ring + Pinky curled
+    let v_gap = dist2d(lm[8], lm[12]);
+    if cfg.cycle_enabled && idx_ext && mid_ext && rng_curled && pnk_curled && v_gap > palm_size * 0.24 {
+        return DetectedPose::Peace;
+    }
+
+    DetectedPose::None
+}
+
+struct GestureStateMachine {
     hold_pose: DetectedPose,
     hold_start: Option<Instant>,
     last_trigger: Instant,
@@ -77,12 +602,11 @@ pub struct GestureEngine {
     resize_start_dist: f32,
     resize_start_radius: f32,
     resize_cooldown_until: Instant,
-    mask: Vec<u8>,
-    visited: Vec<u8>,
+    smoothed_hands: Vec<HandSkeleton>,
 }
 
-impl GestureEngine {
-    pub fn new() -> Self {
+impl GestureStateMachine {
+    fn new() -> Self {
         let now = Instant::now();
         Self {
             hold_pose: DetectedPose::None,
@@ -93,222 +617,119 @@ impl GestureEngine {
             resize_start_dist: 0.25,
             resize_start_radius: 0.38,
             resize_cooldown_until: now - Duration::from_secs(5),
-            mask: vec![0u8; GW * GH],
-            visited: vec![0u8; GW * GH],
+            smoothed_hands: Vec::new(),
         }
     }
 
-    /// Analyze a 960x540 RGBA camera frame in < 1 ms using YCbCr skin segmentation,
-    /// connected-component hand isolation (excluding head/face), and radial fingertip peak counting.
-    pub fn process(
+    fn reset_hold(&mut self) {
+        self.hold_pose = DetectedPose::None;
+        self.hold_start = None;
+    }
+
+    fn reset_all(&mut self) {
+        self.reset_hold();
+        self.resize_active = false;
+        self.prev_center = None;
+        self.smoothed_hands.clear();
+    }
+
+    fn smooth_hands(&mut self, incoming: Vec<HandSkeleton>) -> Vec<HandSkeleton> {
+        if incoming.is_empty() {
+            self.smoothed_hands.clear();
+            return Vec::new();
+        }
+        let alpha = 0.58_f32;
+        let mut next = Vec::with_capacity(incoming.len());
+        for mut h in incoming {
+            if let Some(prev) = self
+                .smoothed_hands
+                .iter()
+                .min_by(|a, b| {
+                    dist2d(a.palm_center, h.palm_center)
+                        .partial_cmp(&dist2d(b.palm_center, h.palm_center))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+            {
+                if dist2d(prev.palm_center, h.palm_center) < 0.18 {
+                    for i in 0..21 {
+                        h.landmarks[i].0 = prev.landmarks[i].0 * (1.0 - alpha) + h.landmarks[i].0 * alpha;
+                        h.landmarks[i].1 = prev.landmarks[i].1 * (1.0 - alpha) + h.landmarks[i].1 * alpha;
+                    }
+                    h.palm_center = (
+                        (h.landmarks[0].0 + h.landmarks[9].0) * 0.5,
+                        (h.landmarks[0].1 + h.landmarks[9].1) * 0.5,
+                    );
+                }
+            }
+            next.push(h);
+        }
+        self.smoothed_hands = next.clone();
+        next
+    }
+
+    fn update(
         &mut self,
-        rgba: &[u8],
+        raw_hands: Vec<HandSkeleton>,
         cfg: &GestureConfig,
         current_radius: f32,
     ) -> (GestureTelemetry, Option<GestureAction>) {
-        if !cfg.enabled || rgba.len() != FRAME_BYTES {
-            self.reset_hold();
-            return (
-                GestureTelemetry {
-                    status: if cfg.enabled { "Waiting for camera".into() } else { "Gestures Paused".into() },
-                    ..Default::default()
-                },
-                None,
-            );
-        }
-
-        // 1. Downsample 960x540 -> 160x90 & compute YCbCr skin mask
-        let sx_step = (FRAME_W as usize) / GW;
-        let sy_step = (FRAME_H as usize) / GH;
-        self.mask.fill(0);
-        self.visited.fill(0);
-
-        for gy in 0..GH {
-            let fy = gy * sy_step;
-            for gx in 0..GW {
-                let raw_gx = if cfg.mirror { GW - 1 - gx } else { gx };
-                let fx = raw_gx * sx_step;
-                let idx = (fy * (FRAME_W as usize) + fx) * 4;
-                let r = rgba[idx] as f32;
-                let g = rgba[idx + 1] as f32;
-                let b = rgba[idx + 2] as f32;
-                let y = 0.299 * r + 0.587 * g + 0.114 * b;
-                let cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-                let cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-                // Robust multi-tone skin window
-                if y > 48.0 && (77.0..=127.0).contains(&cb) && (133.0..=178.0).contains(&cr) {
-                    self.mask[gy * GW + gx] = 1;
-                }
-            }
-        }
-
-        // 2. Connected components (BFS) to find candidate blobs
-        let mut blobs: Vec<(usize, f32, f32, usize, usize, usize, usize, Vec<(usize, usize)>)> = Vec::new();
-        let mut queue: VecDeque<(usize, usize)> = VecDeque::with_capacity(256);
-
-        for y in 0..GH {
-            for x in 0..GW {
-                let p = y * GW + x;
-                if self.mask[p] == 0 || self.visited[p] != 0 {
-                    continue;
-                }
-                self.visited[p] = 1;
-                queue.clear();
-                queue.push_back((x, y));
-
-                let mut area = 0usize;
-                let mut sum_x = 0f32;
-                let mut sum_y = 0f32;
-                let mut min_x = x;
-                let mut max_x = x;
-                let mut min_y = y;
-                let mut max_y = y;
-                let mut boundary: Vec<(usize, usize)> = Vec::new();
-
-                while let Some((cx, cy)) = queue.pop_front() {
-                    area += 1;
-                    sum_x += cx as f32;
-                    sum_y += cy as f32;
-                    if cx < min_x { min_x = cx; }
-                    if cx > max_x { max_x = cx; }
-                    if cy < min_y { min_y = cy; }
-                    if cy > max_y { max_y = cy; }
-
-                    let mut is_edge = false;
-                    let neighbors = [
-                        (cx.wrapping_sub(1), cy),
-                        (cx + 1, cy),
-                        (cx, cy.wrapping_sub(1)),
-                        (cx, cy + 1),
-                    ];
-                    for (nx, ny) in neighbors {
-                        if nx < GW && ny < GH {
-                            let np = ny * GW + nx;
-                            if self.mask[np] == 1 {
-                                if self.visited[np] == 0 {
-                                    self.visited[np] = 1;
-                                    queue.push_back((nx, ny));
-                                }
-                            } else {
-                                is_edge = true;
-                            }
-                        } else {
-                            is_edge = true;
-                        }
-                    }
-                    if is_edge {
-                        boundary.push((cx, cy));
-                    }
-                }
-
-                // Filter out noise specks (< 90 px) and giant wall blobs (> 3200 px)
-                if (95..=3200).contains(&area) {
-                    blobs.push((area, sum_x / area as f32, sum_y / area as f32, min_x, min_y, max_x, max_y, boundary));
-                }
-            }
-        }
-
-        // 3. Identify likely face blob (largest central blob) and exclude it so face never triggers gestures
-        blobs.sort_by(|a, b| b.0.cmp(&a.0));
-        let face_idx = blobs.iter().position(|b| {
-            let ncx = b.1 / GW as f32;
-            let ncy = b.2 / GH as f32;
-            b.0 > 380 && (0.28..=0.72).contains(&ncx) && (0.14..=0.72).contains(&ncy)
-        });
-
-        let mut hand_blobs: Vec<(HandBlob, usize, f32)> = Vec::new(); // (blob, area, spread_deg)
-        for (idx, (area, cx, cy, min_x, min_y, max_x, max_y, boundary)) in blobs.into_iter().enumerate() {
-            if Some(idx) == face_idx {
-                continue;
-            }
-            if hand_blobs.len() >= 2 {
-                break;
-            }
-            let (tips, spread_deg) = extract_upper_tips(cx, cy, &boundary);
-            hand_blobs.push((
-                HandBlob {
-                    cx: cx / GW as f32,
-                    cy: cy / GH as f32,
-                    min_x: min_x as f32 / GW as f32,
-                    min_y: min_y as f32 / GH as f32,
-                    max_x: max_x as f32 / GW as f32,
-                    max_y: max_y as f32 / GH as f32,
-                    tips,
-                },
-                area,
-                spread_deg,
-            ));
-        }
-
+        let hands = self.smooth_hands(raw_hands);
         let now = Instant::now();
-        let mut telemetry = GestureTelemetry {
-            hands: hand_blobs.iter().map(|h| h.0.clone()).collect(),
-            status: if hand_blobs.is_empty() {
-                "Active — show hand".into()
+
+        let mut tel = GestureTelemetry {
+            status: if hands.is_empty() {
+                "MediaPipe AI Active — show hand".into()
             } else {
-                format!("Tracking {} hand(s)", hand_blobs.len())
+                format!("MediaPipe tracking {} hand(s)", hands.len())
             },
+            hands: hands.clone(),
             ..Default::default()
         };
 
-        // 4. Two-Hand Spread / Pinch Resize (highest priority, collision-free!)
-        if hand_blobs.len() == 2 && cfg.resize_enabled {
-            let h0 = &hand_blobs[0].0;
-            let h1 = &hand_blobs[1].0;
-            let dist = ((h0.cx - h1.cx).powi(2) + (h0.cy - h1.cy).powi(2)).sqrt();
+        // 1. Two-Hand Spread / Pinch Resize (highest priority, collision-free)
+        if hands.len() == 2 && cfg.resize_enabled {
+            let d = dist2d(hands[0].palm_center, hands[1].palm_center);
             if !self.resize_active {
                 self.resize_active = true;
-                self.resize_start_dist = dist.max(0.08);
+                self.resize_start_dist = d.max(0.08);
                 self.resize_start_radius = current_radius;
                 self.reset_hold();
             }
             self.resize_cooldown_until = now + Duration::from_millis(450);
-            let scale = dist / self.resize_start_dist;
+            let scale = d / self.resize_start_dist;
             let target_r = (self.resize_start_radius * scale).clamp(0.16, 0.52);
-            telemetry.pose = Some("2-HAND RESIZE");
-            telemetry.status = format!("Resizing ring ({:.0}%)", target_r * 100.0);
-            return (telemetry, Some(GestureAction::SetPortalRadius((target_r * 1000.0) as u32)));
+            tel.pose = Some("2-HAND RESIZE");
+            tel.status = format!("Resizing portal ({:.0}%)", target_r * 100.0);
+            return (tel, Some(GestureAction::SetPortalRadius((target_r * 1000.0) as u32)));
         } else {
             self.resize_active = false;
         }
 
-        // Post-resize lockout prevents accidental single-hand triggers when lowering one hand
-        if now < self.resize_cooldown_until || hand_blobs.is_empty() {
+        if now < self.resize_cooldown_until || hands.is_empty() {
             self.reset_hold();
-            return (telemetry, None);
+            if hands.is_empty() {
+                self.prev_center = None;
+            }
+            return (tel, None);
         }
 
-        // 5. Single-Hand Gesture Classification + Velocity Gate + 420ms Hold-to-Confirm
-        let (hand, _area, spread_deg) = &hand_blobs[0];
-        let speed = if let Some((px, py)) = self.prev_center {
-            ((hand.cx - px).powi(2) + (hand.cy - py).powi(2)).sqrt()
-        } else {
-            0.0
-        };
-        self.prev_center = Some((hand.cx, hand.cy));
+        // 2. Single-Hand 21-Landmark Pose Classification + Velocity Gate + 420ms Hold-to-Confirm
+        let hand = &hands[0];
+        let speed = self
+            .prev_center
+            .map(|p| dist2d(hand.palm_center, p))
+            .unwrap_or(0.0);
+        self.prev_center = Some(hand.palm_center);
 
-        // Moving hand rapidly -> pause hold so waving never false-triggers
-        if speed > 0.045 {
+        if speed > 0.055 {
             self.reset_hold();
-            return (telemetry, None);
+            return (tel, None);
         }
 
-        let tip_count = hand.tips.len();
-        let aspect = (hand.max_y - hand.min_y) / (hand.max_x - hand.min_x).max(0.01);
-
-        let pose = if tip_count == 1 && aspect > 1.05 && cfg.thumb_cloak_enabled {
-            DetectedPose::ThumbsUp
-        } else if tip_count == 2 && *spread_deg < 44.0 && cfg.cycle_enabled {
-            DetectedPose::Peace
-        } else if tip_count == 2 && *spread_deg >= 44.0 && cfg.rock_enabled {
-            DetectedPose::RockOn
-        } else {
-            DetectedPose::None
-        };
-
+        let pose = classify_single_hand(&hand.landmarks, cfg);
         if pose == DetectedPose::None {
             self.reset_hold();
-            return (telemetry, None);
+            return (tel, None);
         }
 
         let label = match pose {
@@ -317,25 +738,27 @@ impl GestureEngine {
             DetectedPose::RockOn => "ROCK-ON (FX TOGGLE)",
             _ => "",
         };
-        telemetry.pose = Some(label);
-        telemetry.hold_pos = (hand.cx, hand.cy);
+        tel.pose = Some(label);
+        tel.hold_pos = hand.palm_center;
 
-        // Cooldown gate (900ms between discrete triggers)
         if now.duration_since(self.last_trigger) < Duration::from_millis(900) {
             self.reset_hold();
-            return (telemetry, None);
+            return (tel, None);
         }
 
         if self.hold_pose != pose {
             self.hold_pose = pose;
             self.hold_start = Some(now);
-            telemetry.hold_progress = 0.05;
-            return (telemetry, None);
+            tel.hold_progress = 0.05;
+            return (tel, None);
         }
 
-        let elapsed_ms = self.hold_start.map(|s| s.elapsed().as_millis() as f32).unwrap_or(0.0);
-        let hold_req = 420.0;
-        telemetry.hold_progress = (elapsed_ms / hold_req).clamp(0.0, 1.0);
+        let elapsed_ms = self
+            .hold_start
+            .map(|s| s.elapsed().as_millis() as f32)
+            .unwrap_or(0.0);
+        let hold_req = 420.0_f32;
+        tel.hold_progress = (elapsed_ms / hold_req).clamp(0.0, 1.0);
 
         if elapsed_ms >= hold_req {
             self.last_trigger = now;
@@ -344,86 +767,11 @@ impl GestureEngine {
                 DetectedPose::ThumbsUp => GestureAction::ToggleCloak,
                 DetectedPose::Peace => GestureAction::NextFilter,
                 DetectedPose::RockOn => GestureAction::ToggleFx,
-                _ => return (telemetry, None),
+                _ => return (tel, None),
             };
-            return (telemetry, Some(action));
+            return (tel, Some(action));
         }
 
-        (telemetry, None)
+        (tel, None)
     }
-
-    fn reset_hold(&mut self) {
-        self.hold_pose = DetectedPose::None;
-        self.hold_start = None;
-    }
-}
-
-/// Extract upper fingertip peaks from a hand blob's boundary using 36-bin angular radial profiling.
-fn extract_upper_tips(cx: f32, cy: f32, boundary: &[(usize, usize)]) -> (Vec<(f32, f32)>, f32) {
-    if boundary.is_empty() {
-        return (Vec::new(), 0.0);
-    }
-    const BINS: usize = 36;
-    let mut max_r = [0.0f32; BINS];
-    let mut best_pt = [(cx, cy); BINS];
-    let mut mean_r = 0.0f32;
-
-    for &(bx, by) in boundary {
-        let dx = bx as f32 - cx;
-        let dy = by as f32 - cy;
-        let r = (dx * dx + dy * dy).sqrt();
-        mean_r += r;
-        let mut ang = dy.atan2(dx); // -pi .. pi
-        if ang < 0.0 {
-            ang += std::f32::consts::TAU;
-        }
-        let bin = ((ang / std::f32::consts::TAU) * BINS as f32) as usize % BINS;
-        if r > max_r[bin] {
-            max_r[bin] = r;
-            best_pt[bin] = (bx as f32, by as f32);
-        }
-    }
-    mean_r /= boundary.len() as f32;
-
-    // Upper hemisphere in screen coordinates is dy < 0 -> angle in (pi .. 2*pi), bins 18..36
-    let mut peaks: Vec<(usize, f32, (f32, f32))> = Vec::new();
-    for b in 18..BINS {
-        let prev = max_r[(b + BINS - 1) % BINS];
-        let cur = max_r[b];
-        let next = max_r[(b + 1) % BINS];
-        if cur > mean_r * 1.32 && cur >= prev && cur >= next {
-            peaks.push((b, cur, best_pt[b]));
-        }
-    }
-
-    // Merge adjacent bins belonging to the same finger
-    let mut merged: Vec<(usize, f32, (f32, f32))> = Vec::new();
-    for pk in peaks {
-        if let Some(last) = merged.last_mut() {
-            if pk.0.saturating_sub(last.0) <= 2 {
-                if pk.1 > last.1 {
-                    *last = pk;
-                }
-                continue;
-            }
-        }
-        merged.push(pk);
-    }
-
-    merged.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    merged.truncate(5);
-
-    let spread_deg = if merged.len() >= 2 {
-        let d_bins = (merged[0].0 as i32 - merged[1].0 as i32).abs() as f32;
-        d_bins * (360.0 / BINS as f32)
-    } else {
-        0.0
-    };
-
-    let tips = merged
-        .into_iter()
-        .map(|(_, _, (px, py))| (px / GW as f32, py / GH as f32))
-        .collect();
-
-    (tips, spread_deg)
 }

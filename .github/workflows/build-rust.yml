@@ -31,11 +31,22 @@ jobs:
             git checkout origin/main -- build_native.bat native
           }
 
+      - name: Download MediaPipe Hand AI ONNX models
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "models" | Out-Null
+          if (-not (Test-Path "models/palm_detection_mediapipe_2023feb.onnx")) {
+            curl.exe -fsSL -o "models/palm_detection_mediapipe_2023feb.onnx" "https://huggingface.co/opencv/palm_detection_mediapipe/resolve/main/palm_detection_mediapipe_2023feb.onnx"
+          }
+          if (-not (Test-Path "models/handpose_estimation_mediapipe_2023feb.onnx")) {
+            curl.exe -fsSL -o "models/handpose_estimation_mediapipe_2023feb.onnx" "https://huggingface.co/opencv/handpose_estimation_mediapipe/resolve/main/handpose_estimation_mediapipe_2023feb.onnx"
+          }
+
       - name: Build Windows 11 Virtual Camera (kromacam_host.exe + VCamSampleSource.dll)
         shell: cmd
         run: call build_native.bat
 
-      - name: Build Rust KROMA CAM v2.2 (60 FPS wgpu)
+      - name: Build Rust KROMA CAM v2.2 (60 FPS wgpu + MediaPipe Hand AI)
         run: cargo build --release -p kroma-app
 
       - name: Build Windows NSIS Setup Installer (v2.2)
@@ -53,15 +64,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: Download MediaPipe Hand AI ONNX models
+        run: |
+          mkdir -p models
+          curl -fsSL -o models/palm_detection_mediapipe_2023feb.onnx \
+            "https://huggingface.co/opencv/palm_detection_mediapipe/resolve/main/palm_detection_mediapipe_2023feb.onnx"
+          curl -fsSL -o models/handpose_estimation_mediapipe_2023feb.onnx \
+            "https://huggingface.co/opencv/handpose_estimation_mediapipe/resolve/main/handpose_estimation_mediapipe_2023feb.onnx"
+
       - name: Build macOS Rust binary (v2.2)
         run: cargo build --release -p kroma-app
-      - name: Stage macOS binary
-        run: cp target/release/kroma-app KromaCam-Rust-v2.2-macOS-arm64
+
+      - name: Stage macOS bundle (binary + MediaPipe models)
+        run: |
+          mkdir -p macos-pkg/models
+          cp target/release/kroma-app macos-pkg/KromaCam-Rust-v2.2-macOS-arm64
+          cp models/*.onnx macos-pkg/models/
+          cd macos-pkg && zip -r ../KromaCam-Rust-v2.2-macOS-arm64.zip .
+
       - name: Upload macOS Artifact
         uses: actions/upload-artifact@v4
         with:
           name: KromaCam-Rust-v2.2-macOS-arm64
-          path: KromaCam-Rust-v2.2-macOS-arm64
+          path: KromaCam-Rust-v2.2-macOS-arm64.zip
 
   release:
     needs: [build-windows, build-macos]
@@ -91,6 +117,6 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/KROMA-CAM-Rust-Setup-v2.2-TheWhalesIndia.exe
-            release-assets/KromaCam-Rust-v2.2-macOS-arm64
+            release-assets/KromaCam-Rust-v2.2-macOS-arm64.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

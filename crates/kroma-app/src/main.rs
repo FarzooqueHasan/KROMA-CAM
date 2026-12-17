@@ -1,7 +1,7 @@
 mod gestures;
 mod vcam_pipe;
 
-use gestures::{GestureAction, GestureConfig, GestureEngine, GestureTelemetry};
+use gestures::{GestureAction, GestureConfig, GestureTelemetry, GestureWorker, HAND_CONNECTIONS};
 
 use std::fs;
 use std::path::PathBuf;
@@ -76,11 +76,10 @@ struct KromaStudioApp {
     capture_end: Option<Instant>,
     // 3s Cloak-Off reappear delay
     cloak_off_at: Option<Instant>,
-    // Real-time native hand gesture engine (ON by default)
-    gesture_engine: GestureEngine,
+    // Asynchronous MediaPipe 21-keypoint neural hand gesture worker (ON by default)
+    gesture_worker: GestureWorker,
     gesture_cfg: GestureConfig,
     gesture_tel: GestureTelemetry,
-    last_gesture_tick: Instant,
     // First-time guided tour
     show_tour: bool,
     tour_step: usize,
@@ -145,6 +144,7 @@ impl KromaStudioApp {
 
         let onboard_flag = data_dir().join("onboarded_v22.flag");
         let show_tour = !onboard_flag.exists();
+        let gesture_worker = GestureWorker::spawn(Arc::clone(&latest_cam));
 
         Self {
             gpu,
@@ -160,10 +160,9 @@ impl KromaStudioApp {
             tab: StudioTab::Filters,
             capture_end: None,
             cloak_off_at: None,
-            gesture_engine: GestureEngine::new(),
+            gesture_worker,
             gesture_cfg: GestureConfig::default(),
-            gesture_tel: GestureTelemetry { status: "Active — show hand".into(), ..Default::default() },
-            last_gesture_tick: Instant::now(),
+            gesture_tel: GestureTelemetry { status: "Loading MediaPipe Hand AI...".into(), ..Default::default() },
             show_tour,
             tour_step: 0,
             started_at: Instant::now(),
@@ -297,18 +296,13 @@ impl eframe::App for KromaStudioApp {
         self.uniforms.bg_mode = self.bg_mode as u32;
         self.uniforms.has_clean_plate = u32::from(self.has_clean_plate);
 
-        let mut pending_action: Option<GestureAction> = None;
         if let (Some(gpu), Ok(src)) = (&self.gpu, self.latest_cam.lock()) {
             gpu.process_rgba(&src, &self.uniforms, &mut self.out_rgba);
             self.vcam.try_send(&self.out_rgba);
-            if self.last_gesture_tick.elapsed() >= Duration::from_millis(33) {
-                self.last_gesture_tick = Instant::now();
-                self.gesture_cfg.mirror = self.uniforms.mirror == 1;
-                let (tel, act) = self.gesture_engine.process(&src, &self.gesture_cfg, self.uniforms.portal_radius);
-                self.gesture_tel = tel;
-                pending_action = act;
-            }
         }
+        self.gesture_cfg.mirror = self.uniforms.mirror == 1;
+        let (tel, pending_action) = self.gesture_worker.sync(&self.gesture_cfg, self.uniforms.portal_radius);
+        self.gesture_tel = tel;
         if let Some(act) = pending_action {
             match act {
                 GestureAction::ToggleFx => {
@@ -589,7 +583,7 @@ impl eframe::App for KromaStudioApp {
                                 ui.checkbox(&mut self.gesture_cfg.cycle_enabled, "03 • Peace Sign Narrow V (Next Filter)");
                                 ui.checkbox(&mut self.gesture_cfg.thumb_cloak_enabled, "04 • Thumbs Up (Cloak ON / 3s Delay OFF)");
                                 ui.separator();
-                                ui.checkbox(&mut self.gesture_cfg.show_overlay, "Show Hand Box, Fingertips & Hold Ring");
+                                ui.checkbox(&mut self.gesture_cfg.show_overlay, "Show 21-Point Hand Skeleton & Hold Ring");
                             });
 
                         ui.add_space(10.0);
@@ -687,21 +681,24 @@ impl eframe::App for KromaStudioApp {
                                 if self.gesture_cfg.enabled && self.gesture_cfg.show_overlay {
                                     let r = resp.rect;
                                     for h in &self.gesture_tel.hands {
-                                        let hrect = egui::Rect::from_min_max(
-                                            egui::pos2(r.left() + h.min_x * r.width(), r.top() + h.min_y * r.height()),
-                                            egui::pos2(r.left() + h.max_x * r.width(), r.top() + h.max_y * r.height()),
-                                        );
-                                        painter.rect_stroke(hrect, Rounding::same(8.0), Stroke::new(1.8_f32, MARIGOLD));
-                                        for &(tx, ty) in &h.tips {
-                                            let pt = egui::pos2(r.left() + tx * r.width(), r.top() + ty * r.height());
-                                            painter.circle_filled(pt, 4.5, VERMILION);
-                                            painter.circle_stroke(pt, 4.5, Stroke::new(1.2_f32, PAPER));
+                                        for &(a, b) in &HAND_CONNECTIONS {
+                                            let pa = egui::pos2(r.left() + h.landmarks[a].0 * r.width(), r.top() + h.landmarks[a].1 * r.height());
+                                            let pb = egui::pos2(r.left() + h.landmarks[b].0 * r.width(), r.top() + h.landmarks[b].1 * r.height());
+                                            painter.line_segment([pa, pb], Stroke::new(2.2_f32, MARIGOLD));
+                                        }
+                                        for (idx, &(lx, ly)) in h.landmarks.iter().enumerate() {
+                                            let pt = egui::pos2(r.left() + lx * r.width(), r.top() + ly * r.height());
+                                            let is_tip = matches!(idx, 4 | 8 | 12 | 16 | 20);
+                                            let rad = if is_tip { 4.8_f32 } else { 3.0_f32 };
+                                            let col = if is_tip { VERMILION } else { PAPER };
+                                            painter.circle_filled(pt, rad, col);
+                                            painter.circle_stroke(pt, rad, Stroke::new(1.2_f32, INK));
                                         }
                                     }
                                     if self.gesture_tel.hands.len() == 2 {
-                                        let p0 = egui::pos2(r.left() + self.gesture_tel.hands[0].cx * r.width(), r.top() + self.gesture_tel.hands[0].cy * r.height());
-                                        let p1 = egui::pos2(r.left() + self.gesture_tel.hands[1].cx * r.width(), r.top() + self.gesture_tel.hands[1].cy * r.height());
-                                        painter.line_segment([p0, p1], Stroke::new(2.5_f32, MARIGOLD));
+                                        let p0 = egui::pos2(r.left() + self.gesture_tel.hands[0].palm_center.0 * r.width(), r.top() + self.gesture_tel.hands[0].palm_center.1 * r.height());
+                                        let p1 = egui::pos2(r.left() + self.gesture_tel.hands[1].palm_center.0 * r.width(), r.top() + self.gesture_tel.hands[1].palm_center.1 * r.height());
+                                        painter.line_segment([p0, p1], Stroke::new(2.5_f32, VERMILION));
                                     }
                                     if self.gesture_tel.hold_progress > 0.02 {
                                         let hc = egui::pos2(r.left() + self.gesture_tel.hold_pos.0 * r.width(), r.top() + self.gesture_tel.hold_pos.1 * r.height());
