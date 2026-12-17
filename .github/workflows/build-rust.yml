@@ -17,47 +17,51 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ilammy/msvc-dev-cmd@v1
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Build Windows 11 Virtual Camera (kromacam_host.exe + VCamSampleSource.dll)
-        shell: cmd
-        run: build_native.bat
-
-      - name: Build Rust KROMA CAM (60 FPS wgpu)
-        run: cargo build --release -p kroma-app
-
-      - name: Stage native virtual camera binaries
+      - name: Ensure native virtual camera sources exist
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path native | Out-Null
-          Copy-Item -Force native/out/kromacam_host.exe native/kromacam_host.exe
-          Copy-Item -Force native/out/VCamSampleSource.dll native/VCamSampleSource.dll
+          if (-not (Test-Path "build_native.bat")) {
+            Write-Host "build_native.bat missing on this branch — fetching from origin/main..."
+            git fetch origin main
+            git checkout origin/main -- build_native.bat native
+          }
 
-      - name: Build Windows NSIS Setup Installer
+      - name: Build Windows 11 Virtual Camera (kromacam_host.exe + VCamSampleSource.dll)
+        shell: cmd
+        run: call build_native.bat
+
+      - name: Build Rust KROMA CAM v2.1 (60 FPS wgpu)
+        run: cargo build --release -p kroma-app
+
+      - name: Build Windows NSIS Setup Installer (v2.1)
         shell: cmd
         run: makensis installer_rust.nsi
 
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KromaCam-Rust-Windows-Setup
-          path: KROMA-CAM-Rust-Setup-*.exe
+          name: KromaCam-Rust-v2.1-Windows-Setup
+          path: KROMA-CAM-Rust-Setup-v2.1-TheWhalesIndia.exe
 
   build-macos:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build macOS Rust binary
+      - name: Build macOS Rust binary (v2.1)
         run: cargo build --release -p kroma-app
       - name: Stage macOS binary
-        run: cp target/release/kroma-app KromaCam-Rust-macOS-arm64
+        run: cp target/release/kroma-app KromaCam-Rust-v2.1-macOS-arm64
       - name: Upload macOS Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KromaCam-Rust-macOS-arm64
-          path: KromaCam-Rust-macOS-arm64
+          name: KromaCam-Rust-v2.1-macOS-arm64
+          path: KromaCam-Rust-v2.1-macOS-arm64
 
   release:
     needs: [build-windows, build-macos]
@@ -69,24 +73,24 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Move or create v1.0.5-rust tag
+      - name: Move or create v2.1 tag
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -f v1.0.5-rust HEAD
-          git push origin refs/tags/v1.0.5-rust --force
+          git tag -f v2.1 HEAD
+          git push origin refs/tags/v2.1 --force
 
-      - name: Publish Rust Installer & Binaries to GitHub Releases
+      - name: Publish KROMA CAM v2.1 to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.5-rust
-          name: KROMA CAM Rust v1.0.5
+          tag_name: v2.1
+          name: KROMA CAM v2.1 (Rust Native)
           draft: false
           prerelease: false
           make_latest: true
           generate_release_notes: true
           files: |
-            release-assets/KROMA-CAM-Rust-Setup-*.exe
-            release-assets/KromaCam-Rust-macOS-arm64
+            release-assets/KROMA-CAM-Rust-Setup-v2.1-TheWhalesIndia.exe
+            release-assets/KromaCam-Rust-v2.1-macOS-arm64
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
