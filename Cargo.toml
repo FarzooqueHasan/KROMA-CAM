@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kroma-core",
+    "crates/kroma-app",
+]
+
+[workspace.package]
+version = "1.0.5"
+edition = "2021"
+authors = ["TheWhales India <FHasan (TWIN)>"]
+license = "MIT"

@@ -1,0 +1,10 @@
+[package]
+name = "kroma-app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+eframe = "0.29"
+egui = "0.29"
+kroma-core = { path = "../kroma-core" }
+nokhwa = { version = "0.10", features = ["input-native"] }

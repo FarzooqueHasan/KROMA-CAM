@@ -1,0 +1,9 @@
+[package]
+name = "kroma-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bytemuck = { version = "1.18", features = ["derive"] }
+wgpu = "22.1"
+pollster = "0.3"
