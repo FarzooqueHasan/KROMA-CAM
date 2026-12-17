@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
-Name "KROMA CAM v2.1 (Rust Native)"
-OutFile "KROMA-CAM-Rust-Setup-v2.1-TheWhalesIndia.exe"
+Name "KROMA CAM v2.2 (Rust Native)"
+OutFile "KROMA-CAM-Rust-Setup-v2.2-TheWhalesIndia.exe"
 InstallDir "$PROGRAMFILES64\KROMA CAM"
 RequestExecutionLevel admin
 
@@ -15,7 +15,7 @@ RequestExecutionLevel admin
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
-  MessageBox MB_YESNO|MB_ICONQUESTION "Do you trust FHasan (TWIN) with this installation?$\r$\n$\r$\nPublisher: TheWhales India$\r$\nVersion: v2.1$\r$\nInstalls KROMA CAM (Rust 60 FPS) and registers the KROMA Camera virtual webcam on Windows 11." IDYES +2
+  MessageBox MB_YESNO|MB_ICONQUESTION "Do you trust FHasan (TWIN) with this installation?$\r$\n$\r$\nPublisher: TheWhales India$\r$\nVersion: v2.2$\r$\nInstalls KROMA CAM (Rust 60 FPS) and registers the KROMA Camera virtual webcam on Windows 11." IDYES +2
   Abort
 FunctionEnd
 
@@ -35,9 +35,9 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\KROMA CAM\KROMA CAM.lnk" "$INSTDIR\kroma-app.exe"
   CreateShortcut "$DESKTOP\KROMA CAM.lnk" "$INSTDIR\kroma-app.exe"
 
-  WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "KROMA CAM v2.1 (TheWhales India)"
+  WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "KROMA CAM v2.2 (TheWhales India)"
   WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "TheWhales India"
-  WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "2.1"
+  WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "2.2"
   WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 

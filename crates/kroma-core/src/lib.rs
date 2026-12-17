@@ -11,10 +11,22 @@ pub enum FilterKind {
     ThermalIr = 1,
     NightVision = 2,
     RetroVhs = 3,
-    Blueprint = 4,
-    CrtMonitor = 5,
-    Duotone = 6,
-    EightBit = 7,
+    EightBit = 4,
+    Minecraft = 5,
+    StringArt = 6,
+    ComicInk = 7,
+    CyberGlitch = 8,
+    Sketch = 9,
+    Kaleidoscope = 10,
+    NeonEdge = 11,
+    PopArt = 12,
+    Halftone = 13,
+    OilPaint = 14,
+    Duotone = 15,
+    CrtMonitor = 16,
+    Blueprint = 17,
+    MatrixRain = 18,
+    AsciiArt = 19,
 }
 
 impl FilterKind {
@@ -22,24 +34,53 @@ impl FilterKind {
         FilterKind::ThermalIr,
         FilterKind::NightVision,
         FilterKind::RetroVhs,
-        FilterKind::Blueprint,
-        FilterKind::CrtMonitor,
-        FilterKind::Duotone,
         FilterKind::EightBit,
+        FilterKind::Minecraft,
+        FilterKind::StringArt,
+        FilterKind::ComicInk,
+        FilterKind::CyberGlitch,
+        FilterKind::Sketch,
+        FilterKind::Kaleidoscope,
+        FilterKind::NeonEdge,
+        FilterKind::PopArt,
+        FilterKind::Halftone,
+        FilterKind::OilPaint,
+        FilterKind::Duotone,
+        FilterKind::CrtMonitor,
+        FilterKind::Blueprint,
+        FilterKind::MatrixRain,
+        FilterKind::AsciiArt,
         FilterKind::Clean,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Clean => "No Filter",
-            Self::ThermalIr => "Thermal IR (FLIR)",
+            Self::ThermalIr => "Thermal IR",
             Self::NightVision => "Night Vision",
             Self::RetroVhs => "Retro VHS",
-            Self::Blueprint => "Blueprint",
-            Self::CrtMonitor => "CRT Monitor",
-            Self::Duotone => "Duotone",
             Self::EightBit => "8-Bit Pixel",
+            Self::Minecraft => "Minecraft",
+            Self::StringArt => "String Art",
+            Self::ComicInk => "Comic Ink",
+            Self::CyberGlitch => "Cyber Glitch",
+            Self::Sketch => "Sketch",
+            Self::Kaleidoscope => "Kaleidoscope",
+            Self::NeonEdge => "Neon Edge",
+            Self::PopArt => "Pop-Art 4x",
+            Self::Halftone => "Halftone",
+            Self::OilPaint => "Oil Paint",
+            Self::Duotone => "Duotone",
+            Self::CrtMonitor => "CRT Monitor",
+            Self::Blueprint => "Blueprint",
+            Self::MatrixRain => "Matrix Rain",
+            Self::AsciiArt => "ASCII Code",
+            Self::Clean => "No Filter",
         }
+    }
+
+    pub fn next(self) -> Self {
+        let idx = Self::ALL.iter().position(|&f| f == self).unwrap_or(0);
+        Self::ALL[(idx + 1) % Self::ALL.len()]
     }
 }
 
@@ -50,6 +91,14 @@ pub enum ThermalPalette {
     WhiteHot = 1,
     Arctic = 2,
     Lava = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum BgMode {
+    Normal = 0,
+    HideBg = 1,
+    Cloak = 2,
 }
 
 #[repr(C)]
@@ -63,10 +112,12 @@ pub struct FilterUniforms {
     pub region_mode: u32,
     pub fx_enabled: u32,
     pub mirror: u32,
+    pub bg_mode: u32,
+    pub has_clean_plate: u32,
     pub thermal_palette: u32,
     pub thermal_gain: f32,
     pub thermal_skin: f32,
-    pub extra_param: f32,
+    pub bg_threshold: f32,
 }
 
 impl Default for FilterUniforms {
@@ -80,23 +131,24 @@ impl Default for FilterUniforms {
             region_mode: 0,
             fx_enabled: 1,
             mirror: 1,
+            bg_mode: BgMode::Normal as u32,
+            has_clean_plate: 0,
             thermal_palette: ThermalPalette::Ironbow as u32,
             thermal_gain: 1.35,
-            thermal_skin: 0.70,
-            extra_param: 0.0,
+            thermal_skin: 0.80,
+            bg_threshold: 0.22,
         }
     }
 }
 
 pub const FILTER_WGSL: &str = include_str!("filters.wgsl");
 
-/// Lightweight headless wgpu renderer for 60 FPS GPU filter processing + optional RGBA readback
-/// to feed Windows `kromacam_host.exe` or macOS CMIOExtension/Syphon.
 pub struct GpuFilterPipeline {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
     src_tex: wgpu::Texture,
+    bg_tex: wgpu::Texture,
     dst_tex: wgpu::Texture,
     dst_view: wgpu::TextureView,
     uniform_buf: wgpu::Buffer,
@@ -144,6 +196,12 @@ impl GpuFilterPipeline {
         let src_tex = device.create_texture(&tex_desc);
         let src_view = src_tex.create_view(&Default::default());
 
+        let bg_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("kroma_bg_tex"),
+            ..tex_desc
+        });
+        let bg_view = bg_tex.create_view(&Default::default());
+
         let dst_tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("kroma_dst_tex"),
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
@@ -180,11 +238,21 @@ impl GpuFilterPipeline {
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
                     visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
                     count: None,
                 },
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
@@ -201,8 +269,9 @@ impl GpuFilterPipeline {
             layout: &bgl,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&src_view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
-                wgpu::BindGroupEntry { binding: 2, resource: uniform_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&bg_view) },
+                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&sampler) },
+                wgpu::BindGroupEntry { binding: 3, resource: uniform_buf.as_entire_binding() },
             ],
         });
 
@@ -253,6 +322,7 @@ impl GpuFilterPipeline {
             queue,
             pipeline,
             src_tex,
+            bg_tex,
             dst_tex,
             dst_view,
             uniform_buf,
@@ -260,6 +330,25 @@ impl GpuFilterPipeline {
             readback_buf,
             padded_bytes_per_row,
         })
+    }
+
+    pub fn upload_clean_plate(&self, plate_rgba: &[u8]) {
+        if plate_rgba.len() != FRAME_BYTES { return; }
+        self.queue.write_texture(
+            wgpu::ImageCopyTexture {
+                texture: &self.bg_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            plate_rgba,
+            wgpu::ImageDataLayout {
+                offset: 0,
+                bytes_per_row: Some(FRAME_W * 4),
+                rows_per_image: Some(FRAME_H),
+            },
+            wgpu::Extent3d { width: FRAME_W, height: FRAME_H, depth_or_array_layers: 1 },
+        );
     }
 
     pub fn process_rgba(&self, input_rgba: &[u8], uniforms: &FilterUniforms, out_rgba: &mut [u8]) {
