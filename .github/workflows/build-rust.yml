@@ -3,32 +3,90 @@ name: build-kroma-cam-rust
 on:
   workflow_dispatch: {}
   push:
-    branches: [rust]
+    branches: [main, rust]
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-kroma-cam-rust-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    strategy:
-      matrix:
-        include:
-          - os: windows-2022
-            asset: KromaCam-Rust-Windows-x64.exe
-            bin: target/release/kroma-app.exe
-          - os: macos-26
-            asset: KromaCam-Rust-macOS-arm64
-            bin: target/release/kroma-app
-    runs-on: ${{ matrix.os }}
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Windows 11 Virtual Camera (kromacam_host.exe + VCamSampleSource.dll)
+        shell: cmd
+        run: build_native.bat
+
+      - name: Build Rust KROMA CAM (60 FPS wgpu)
+        run: cargo build --release -p kroma-app
+
+      - name: Stage native virtual camera binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path native | Out-Null
+          Copy-Item -Force native/out/kromacam_host.exe native/kromacam_host.exe
+          Copy-Item -Force native/out/VCamSampleSource.dll native/VCamSampleSource.dll
+
+      - name: Build Windows NSIS Setup Installer
+        shell: cmd
+        run: makensis installer_rust.nsi
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KromaCam-Rust-Windows-Setup
+          path: KROMA-CAM-Rust-Setup-*.exe
+
+  build-macos:
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build release binary
+      - name: Build macOS Rust binary
         run: cargo build --release -p kroma-app
-      - name: Rename binary
-        shell: pwsh
-        run: Copy-Item "${{ matrix.bin }}" "${{ matrix.asset }}"
-      - uses: actions/upload-artifact@v4
+      - name: Stage macOS binary
+        run: cp target/release/kroma-app KromaCam-Rust-macOS-arm64
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
+          name: KromaCam-Rust-macOS-arm64
+          path: KromaCam-Rust-macOS-arm64
+
+  release:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Move or create v1.0.5-rust tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f v1.0.5-rust HEAD
+          git push origin refs/tags/v1.0.5-rust --force
+
+      - name: Publish Rust Installer & Binaries to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.5-rust
+          name: KROMA CAM Rust v1.0.5
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            release-assets/KROMA-CAM-Rust-Setup-*.exe
+            release-assets/KromaCam-Rust-macOS-arm64
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
