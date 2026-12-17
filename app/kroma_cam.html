@@ -128,7 +128,7 @@
         <div class="flex items-center gap-2">
           <span class="font-editorial text-xl tracking-wide text-[#141412]">KROMA CAM</span>
           <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-[#16241d] text-[#f2ede4] font-mono-tech text-[10px] font-semibold uppercase tracking-wider">TheWhales India</span>
-          <span class="hidden xl:inline-block font-mono-tech text-[10px] font-semibold text-[#57534a]">v1.0.4</span>
+          <span class="hidden xl:inline-block font-mono-tech text-[10px] font-semibold text-[#57534a]">v1.0.5</span>
         </div>
         <div class="text-[11px] font-medium text-[#57534a] mt-0.5">Broadcast Virtual Camera Studio</div>
       </div>
@@ -353,9 +353,33 @@
                 <span class="text-xs font-bold truncate">Halftone</span>
                 <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">13</span>
               </button>
+              <button data-filter="nightvision" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
+                <span class="text-xs font-bold truncate">Night Vision</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">14</span>
+              </button>
+              <button data-filter="oilpaint" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
+                <span class="text-xs font-bold truncate">Oil Paint</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">15</span>
+              </button>
+              <button data-filter="duotone" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
+                <span class="text-xs font-bold truncate">Duotone</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">16</span>
+              </button>
+              <button data-filter="crt" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
+                <span class="text-xs font-bold truncate">CRT Monitor</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">17</span>
+              </button>
+              <button data-filter="blueprint" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
+                <span class="text-xs font-bold truncate">Blueprint</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">18</span>
+              </button>
+              <button data-filter="matrix" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
+                <span class="text-xs font-bold truncate">Matrix Rain</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">19</span>
+              </button>
               <button data-filter="clean" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
                 <span class="text-xs font-bold truncate">No Filter</span>
-                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">14</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">20</span>
               </button>
             </div>
           </div>
@@ -420,8 +444,15 @@
             </div>
 
             <div id="ctrl-thermal" class="ctrl-group hidden space-y-3">
-              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Heat Contrast</span><span id="thermalGainVal" class="font-mono-tech text-[#141412] font-bold">1.25</span></div><input id="thermalGainSlider" type="range" min="0.7" max="2.0" step="0.05" value="1.25" /></div>
-              <label class="flex items-center justify-between text-[11px] font-semibold text-[#141412] cursor-pointer"><span>Cyber Neon Palette</span><input id="thermalNeonToggle" type="checkbox" class="accent-[#ff4b22] w-4 h-4" /></label>
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">IR Sensitivity</span><span id="thermalGainVal" class="font-mono-tech text-[#141412] font-bold">1.35</span></div><input id="thermalGainSlider" type="range" min="0.7" max="2.2" step="0.05" value="1.35" /></div>
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Skin Heat Boost</span><span id="thermalSkinVal" class="font-mono-tech text-[#141412] font-bold">70%</span></div><input id="thermalSkinSlider" type="range" min="0" max="100" step="5" value="70" /></div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button data-irpal="ironbow" class="ir-pal-btn py-1.5 rounded-lg text-[10px] font-bold border-[1.5px] border-[#141412] bg-[#ff4b22] text-[#faf7f2]">Ironbow</button>
+                <button data-irpal="whitehot" class="ir-pal-btn py-1.5 rounded-lg text-[10px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]">WhiteHot</button>
+                <button data-irpal="arctic" class="ir-pal-btn py-1.5 rounded-lg text-[10px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]">Arctic</button>
+                <button data-irpal="lava" class="ir-pal-btn py-1.5 rounded-lg text-[10px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]">Lava</button>
+              </div>
+              <label class="flex items-center justify-between text-[11px] font-semibold text-[#141412] cursor-pointer"><span>FLIR Temp Scale &amp; Crosshair</span><input id="thermalHudToggle" type="checkbox" checked class="accent-[#ff4b22] w-4 h-4" /></label>
             </div>
 
             <div id="ctrl-comic" class="ctrl-group hidden space-y-3">
@@ -455,6 +486,35 @@
             <div id="ctrl-halftone" class="ctrl-group hidden space-y-3">
               <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Dot Size</span><span id="halftoneSizeVal" class="font-mono-tech text-[#141412] font-bold">8px</span></div><input id="halftoneSizeSlider" type="range" min="6" max="14" step="2" value="8" /></div>
               <label class="flex items-center justify-between text-[11px] font-semibold text-[#141412] cursor-pointer"><span>Color Ink</span><input id="halftoneColorToggle" type="checkbox" class="accent-[#ff4b22] w-4 h-4" /></label>
+            </div>
+
+            <div id="ctrl-nightvision" class="ctrl-group hidden space-y-3">
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Amplifier Gain</span><span id="nvGainVal" class="font-mono-tech text-[#141412] font-bold">1.6</span></div><input id="nvGainSlider" type="range" min="0.9" max="2.6" step="0.1" value="1.6" /></div>
+              <label class="flex items-center justify-between text-[11px] font-semibold text-[#141412] cursor-pointer"><span>Monocular Scope Vignette</span><input id="nvScopeToggle" type="checkbox" checked class="accent-[#ff4b22] w-4 h-4" /></label>
+            </div>
+
+            <div id="ctrl-oilpaint" class="ctrl-group hidden space-y-3">
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Brush Intensity</span><span id="oilLevelsVal" class="font-mono-tech text-[#141412] font-bold">6</span></div><input id="oilLevelsSlider" type="range" min="4" max="12" step="1" value="6" /></div>
+            </div>
+
+            <div id="ctrl-duotone" class="ctrl-group hidden space-y-3">
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-duopal="studio" class="duo-pal-btn py-1.5 rounded-lg text-[10px] font-bold border-[1.5px] border-[#141412] bg-[#ff4b22] text-[#faf7f2]">Vermilion</button>
+                <button data-duopal="cyber" class="duo-pal-btn py-1.5 rounded-lg text-[10px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]">Cyan/Pink</button>
+                <button data-duopal="gold" class="duo-pal-btn py-1.5 rounded-lg text-[10px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]">Gold/Ink</button>
+              </div>
+            </div>
+
+            <div id="ctrl-crt" class="ctrl-group hidden space-y-3">
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Phosphor Mask</span><span id="crtMaskVal" class="font-mono-tech text-[#141412] font-bold">65%</span></div><input id="crtMaskSlider" type="range" min="20" max="100" step="5" value="65" /></div>
+            </div>
+
+            <div id="ctrl-blueprint" class="ctrl-group hidden space-y-3">
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Line Detail</span><span id="bpEdgeVal" class="font-mono-tech text-[#141412] font-bold">28</span></div><input id="bpEdgeSlider" type="range" min="12" max="60" step="2" value="28" /></div>
+            </div>
+
+            <div id="ctrl-matrix" class="ctrl-group hidden space-y-3">
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Rain Density</span><span id="matrixSizeVal" class="font-mono-tech text-[#141412] font-bold">12px</span></div><input id="matrixSizeSlider" type="range" min="9" max="18" step="1" value="12" /></div>
             </div>
 
             <div id="ctrl-clean" class="ctrl-group hidden">
@@ -728,7 +788,13 @@
           bitSize: 8, bitPalette: 'pico8', bitDither: true,
           mcSize: 18, mcBevel: true,
           asciiSize: 10, asciiColor: true,
-          thermalGain: 1.25, thermalNeon: false,
+          thermalGain: 1.35, thermalSkin: 70, thermalPalette: 'ironbow', thermalHud: true,
+          nvGain: 1.6, nvScope: true,
+          oilLevels: 6,
+          duoPalette: 'studio',
+          crtMask: 65,
+          bpEdge: 28,
+          matrixSize: 12,
           comicEdge: 42, comicDots: true,
           glitchAmt: 65,
           sketchDark: 1.4, sketchInvert: false,
@@ -762,6 +828,9 @@
       const blurCtx = blurCanvas.getContext('2d');
       const bloomCanvas = document.createElement('canvas'); bloomCanvas.width = 240; bloomCanvas.height = 135;
       const bloomCtx = bloomCanvas.getContext('2d');
+      const HAND_W = 320, HAND_H = 180;
+      const handCanvas = document.createElement('canvas'); handCanvas.width = HAND_W; handCanvas.height = HAND_H;
+      const handCtx = handCanvas.getContext('2d', { alpha: false });
 
       const SA_GRID = 84;
       const saCanvas = document.createElement('canvas'); saCanvas.width = SA_GRID; saCanvas.height = SA_GRID;
@@ -1245,28 +1314,139 @@
         }
       }
 
+      // Realistic LWIR / FLIR Thermal Palettes (256-entry precomputed RGB LUTs)
+      function buildGradientLut(stops) {
+        const lut = new Uint8Array(256 * 3);
+        for (let i = 0; i < 256; i++) {
+          const p = i / 255;
+          let a = stops[0], b = stops[stops.length - 1];
+          for (let k = 0; k < stops.length - 1; k++) {
+            if (p >= stops[k][0] && p <= stops[k + 1][0]) { a = stops[k]; b = stops[k + 1]; break; }
+          }
+          const f = (b[0] === a[0]) ? 0 : (p - a[0]) / (b[0] - a[0]);
+          lut[i * 3]     = Math.round(a[1] + (b[1] - a[1]) * f);
+          lut[i * 3 + 1] = Math.round(a[2] + (b[2] - a[2]) * f);
+          lut[i * 3 + 2] = Math.round(a[3] + (b[3] - a[3]) * f);
+        }
+        return lut;
+      }
+      const IR_LUTS = {
+        ironbow: buildGradientLut([
+          [0.00,   6,   4,  18],
+          [0.14,  28,  10,  78],
+          [0.30,  94,  15, 134],
+          [0.48, 178,  34,  96],
+          [0.65, 232,  92,  24],
+          [0.80, 252, 182,  26],
+          [0.92, 255, 238, 140],
+          [1.00, 255, 255, 250]
+        ]),
+        whitehot: buildGradientLut([
+          [0.00,   8,  10,  14],
+          [0.35,  62,  68,  74],
+          [0.72, 188, 194, 198],
+          [1.00, 255, 255, 255]
+        ]),
+        arctic: buildGradientLut([
+          [0.00,   5,  14,  48],
+          [0.25,  12,  76, 154],
+          [0.50,  46, 178, 212],
+          [0.74, 235, 168,  52],
+          [0.90, 255, 102,  36],
+          [1.00, 255, 248, 230]
+        ]),
+        lava: buildGradientLut([
+          [0.00,   4,   4,   6],
+          [0.22,  48,  10,  22],
+          [0.48, 162,  22,  16],
+          [0.74, 244, 112,  14],
+          [0.90, 255, 218,  68],
+          [1.00, 255, 255, 245]
+        ])
+      };
+
       function renderThermal(targetCtx) {
         work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
         const s = work480Ctx.getImageData(0, 0, HW, HH).data, d = work480OutImg.data;
-        const gain = state.params.thermalGain, neon = state.params.thermalNeon;
+        const gain = state.params.thermalGain;
+        const skinWeight = state.params.thermalSkin / 100;
+        const lut = IR_LUTS[state.params.thermalPalette] || IR_LUTS.ironbow;
+        const fc = state.frameCount;
+        let centerHeat = 0.5;
+        const centerIdx = ((HH >> 1) * HW + (HW >> 1)) * 4;
+
         for (let i = 0; i < s.length; i += 4) {
-          if (s[i+3] === 0) { d[i+3] = 0; continue; }
-          const v = Math.max(0, Math.min(1, (((0.299*s[i]+0.587*s[i+1]+0.114*s[i+2])/255) - 0.5)*gain + 0.5));
-          let r = 0, g = 0, b = 0;
-          if (!neon) {
-            if (v < 0.25) { const t = v/0.25; r = 15+t*85; g = 5+t*12; b = 45+t*125; }
-            else if (v < 0.5) { const t = (v-0.25)/0.25; r = 100+t*125; g = 17+t*28; b = 170-t*90; }
-            else if (v < 0.78) { const t = (v-0.5)/0.28; r = 225+t*30; g = 45+t*165; b = 80-t*65; }
-            else { const t = (v-0.78)/0.22; r = 255; g = 210+t*45; b = 15+t*235; }
-          } else {
-            if (v < 0.35) { const t = v/0.35; r = 8; g = 25+t*185; b = 60+t*195; }
-            else if (v < 0.7) { const t = (v-0.35)/0.35; r = 8+t*238; g = 210-t*165; b = 255-t*95; }
-            else { const t = (v-0.7)/0.3; r = 246+t*9; g = 45+t*210; b = 160+t*95; }
-          }
-          d[i] = r; d[i+1] = g; d[i+2] = b; d[i+3] = s[i+3];
+          if (s[i + 3] === 0) { d[i + 3] = 0; continue; }
+          const r = s[i], g = s[i + 1], b = s[i + 2];
+          // Perceptual luminance
+          const y = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          // YCbCr skin-emissivity heuristic: warm living skin has elevated Cr & balanced Cb
+          const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+          const dCr = (cr - 151) / 24;
+          const dCb = (cb - 106) / 22;
+          const skinProb = Math.exp(-0.5 * (dCr * dCr + dCb * dCb));
+          // Cool background suppression + warm subject core elevation
+          let heat = y * (0.64 + 0.36 * skinProb) + skinProb * 0.36 * skinWeight;
+          // Subtle micro-bolometer sensor noise
+          const noise = ((((i * 1103515245 + fc * 12345) >>> 16) & 31) - 15.5) * 0.0014;
+          heat = Math.max(0, Math.min(1, ((heat - 0.44) * gain) + 0.48 + noise));
+          if (i === centerIdx) centerHeat = heat;
+          const idx3 = ((heat * 255) | 0) * 3;
+          d[i] = lut[idx3]; d[i + 1] = lut[idx3 + 1]; d[i + 2] = lut[idx3 + 2]; d[i + 3] = s[i + 3];
         }
         work480Ctx.putImageData(work480OutImg, 0, 0);
-        targetCtx.clearRect(0,0,W,H); targetCtx.drawImage(work480, 0, 0, W, H);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+
+        // Subtle LWIR thermal bloom on hot regions
+        bloomCtx.clearRect(0, 0, 240, 135);
+        bloomCtx.filter = 'blur(4px) brightness(1.08)';
+        bloomCtx.drawImage(work480, 0, 0, 240, 135);
+        bloomCtx.filter = 'none';
+        targetCtx.save();
+        targetCtx.globalAlpha = 0.24;
+        targetCtx.globalCompositeOperation = 'screen';
+        targetCtx.drawImage(bloomCanvas, 0, 0, W, H);
+        targetCtx.restore();
+
+        if (state.params.thermalHud) {
+          const spotTemp = (21.5 + centerHeat * 16.2).toFixed(1);
+          targetCtx.save();
+          // Center reticle
+          const mx = W * 0.5, my = H * 0.5;
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.85)'; targetCtx.lineWidth = 1.5;
+          targetCtx.beginPath();
+          targetCtx.moveTo(mx - 14, my); targetCtx.lineTo(mx - 5, my);
+          targetCtx.moveTo(mx + 5, my);  targetCtx.lineTo(mx + 14, my);
+          targetCtx.moveTo(mx, my - 14); targetCtx.lineTo(mx, my - 5);
+          targetCtx.moveTo(mx, my + 5);  targetCtx.lineTo(mx, my + 14);
+          targetCtx.stroke();
+          targetCtx.font = '700 13px "IBM Plex Mono", monospace';
+          targetCtx.fillStyle = 'rgba(0,0,0,0.55)';
+          targetCtx.fillRect(mx + 16, my - 12, 66, 22);
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillText(`${spotTemp}\u00B0C`, mx + 22, my + 3);
+          // Top-left IR sensor tag
+          targetCtx.fillStyle = 'rgba(0,0,0,0.55)';
+          targetCtx.fillRect(22, H - 40, 148, 22);
+          targetCtx.fillStyle = '#f2ede4';
+          targetCtx.font = '600 11px "IBM Plex Mono", monospace';
+          targetCtx.fillText(`LWIR \u2022 ${state.params.thermalPalette.toUpperCase()}`, 30, H - 25);
+          // Right-side temperature scale bar
+          const bx = W - 38, by = 90, bw = 12, bh = H - 180;
+          for (let row = 0; row < bh; row += 2) {
+            const li = (255 - Math.floor((row / bh) * 255)) * 3;
+            targetCtx.fillStyle = `rgb(${lut[li]},${lut[li + 1]},${lut[li + 2]})`;
+            targetCtx.fillRect(bx, by + row, bw, 2);
+          }
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.75)'; targetCtx.lineWidth = 1;
+          targetCtx.strokeRect(bx, by, bw, bh);
+          targetCtx.fillStyle = '#ffffff'; targetCtx.font = '700 11px "IBM Plex Mono", monospace';
+          targetCtx.fillText('38\u00B0', bx - 8, by - 8);
+          targetCtx.fillText('21\u00B0', bx - 8, by + bh + 14);
+          targetCtx.restore();
+        }
       }
 
       function renderComic(targetCtx) {
@@ -1379,12 +1559,179 @@
       // COLLISION-FREE HAND GESTURES (THUMBS UP FOR BOTH CLOAK ON & OFF + 3s DELAY)
       // =========================================================================
       let mpHands = null;
-      const FILTER_ORDER = ['stringart','retro','8bit','minecraft','ascii','thermal','comic','glitch','sketch','kaleido','neon','popart','halftone','clean'];
+      function renderNightVision(targetCtx) {
+        work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        const s = work480Ctx.getImageData(0, 0, HW, HH).data, d = work480OutImg.data;
+        const gain = state.params.nvGain, fc = state.frameCount;
+        for (let i = 0; i < s.length; i += 4) {
+          if (s[i + 3] === 0) { d[i + 3] = 0; continue; }
+          const lum = (0.299 * s[i] + 0.587 * s[i + 1] + 0.114 * s[i + 2]) / 255;
+          const scint = ((((i * 2654435761 + fc * 2246822519) >>> 24) & 255) / 255 - 0.5) * 0.16;
+          const v = Math.max(0, Math.min(1, Math.pow(lum, 0.72) * gain + scint));
+          d[i]     = Math.min(255, (v * v * 95) | 0);
+          d[i + 1] = Math.min(255, (v * 255) | 0);
+          d[i + 2] = Math.min(255, (v * 115) | 0);
+          d[i + 3] = s[i + 3];
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+        if (state.params.nvScope) {
+          targetCtx.save();
+          const grad = targetCtx.createRadialGradient(W * 0.5, H * 0.5, H * 0.34, W * 0.5, H * 0.5, H * 0.62);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.75, 'rgba(0,18,6,0.45)');
+          grad.addColorStop(1, 'rgba(0,0,0,0.92)');
+          targetCtx.fillStyle = grad;
+          targetCtx.fillRect(0, 0, W, H);
+          targetCtx.restore();
+        }
+      }
+
+      function renderOilPaint(targetCtx) {
+        work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        const s = work480Ctx.getImageData(0, 0, HW, HH).data, d = work480OutImg.data;
+        const lv = Math.max(3, state.params.oilLevels | 0);
+        const step = 255 / lv;
+        for (let y = 0; y < HH; y++) {
+          const weave = ((y & 3) === 0) ? 6 : 0;
+          for (let x = 0; x < HW; x++) {
+            const i = (y * HW + x) * 4;
+            if (s[i + 3] === 0) { d[i + 3] = 0; continue; }
+            const r = Math.round(s[i] / step) * step;
+            const g = Math.round(s[i + 1] / step) * step;
+            const b = Math.round(s[i + 2] / step) * step;
+            const tex = weave + (((x & 3) === 0) ? -5 : 0);
+            d[i] = Math.max(0, Math.min(255, r * 1.06 + tex));
+            d[i + 1] = Math.max(0, Math.min(255, g * 1.02 + tex));
+            d[i + 2] = Math.max(0, Math.min(255, b * 0.96 + tex));
+            d[i + 3] = s[i + 3];
+          }
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.filter = 'contrast(1.12) saturate(1.22)';
+        targetCtx.drawImage(work480, 0, 0, W, H);
+        targetCtx.filter = 'none';
+      }
+
+      const DUO_PALETTES = {
+        studio: [[22, 36, 29], [255, 75, 34]],
+        cyber:  [[16, 18, 52], [45, 226, 230]],
+        gold:   [[18, 16, 14], [242, 183, 5]]
+      };
+      function renderDuotone(targetCtx) {
+        work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        const s = work480Ctx.getImageData(0, 0, HW, HH).data, d = work480OutImg.data;
+        const [lo, hi] = DUO_PALETTES[state.params.duoPalette] || DUO_PALETTES.studio;
+        for (let i = 0; i < s.length; i += 4) {
+          if (s[i + 3] === 0) { d[i + 3] = 0; continue; }
+          let t = (0.299 * s[i] + 0.587 * s[i + 1] + 0.114 * s[i + 2]) / 255;
+          t = Math.max(0, Math.min(1, (t - 0.12) * 1.28));
+          d[i]     = (lo[0] + (hi[0] - lo[0]) * t) | 0;
+          d[i + 1] = (lo[1] + (hi[1] - lo[1]) * t) | 0;
+          d[i + 2] = (lo[2] + (hi[2] - lo[2]) * t) | 0;
+          d[i + 3] = s[i + 3];
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+      }
+
+      function renderCRT(targetCtx) {
+        work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        const s = work480Ctx.getImageData(0, 0, HW, HH).data, d = work480OutImg.data;
+        const m = (state.params.crtMask / 100) * 0.55;
+        for (let y = 0; y < HH; y++) {
+          const scan = (y & 1) ? (1 - m * 0.85) : 1.08;
+          for (let x = 0; x < HW; x++) {
+            const i = (y * HW + x) * 4;
+            if (s[i + 3] === 0) { d[i + 3] = 0; continue; }
+            const sub = x % 3;
+            const rM = sub === 0 ? 1.15 : (1 - m * 0.45);
+            const gM = sub === 1 ? 1.15 : (1 - m * 0.45);
+            const bM = sub === 2 ? 1.15 : (1 - m * 0.45);
+            d[i]     = Math.min(255, (s[i] * rM * scan) | 0);
+            d[i + 1] = Math.min(255, (s[i + 1] * gM * scan) | 0);
+            d[i + 2] = Math.min(255, (s[i + 2] * bM * scan) | 0);
+            d[i + 3] = s[i + 3];
+          }
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+      }
+
+      function renderBlueprint(targetCtx) {
+        work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        const s = work480Ctx.getImageData(0, 0, HW, HH).data, d = work480OutImg.data;
+        const thresh = state.params.bpEdge;
+        for (let y = 1; y < HH - 1; y++) {
+          const gridY = (y % 24 === 0);
+          for (let x = 1; x < HW - 1; x++) {
+            const i = (y * HW + x) * 4;
+            if (s[i + 3] === 0) { d[i + 3] = 0; continue; }
+            const l = (idx) => 0.299 * s[idx] + 0.587 * s[idx + 1] + 0.114 * s[idx + 2];
+            const gx = Math.abs(l(i + 4) - l(i - 4));
+            const gy = Math.abs(l(i + HW * 4) - l(i - HW * 4));
+            const edge = gx + gy;
+            if (edge > thresh) {
+              const boost = Math.min(255, 175 + edge * 1.4);
+              d[i] = boost; d[i + 1] = Math.min(255, boost + 12); d[i + 2] = 255;
+            } else {
+              const grid = (gridY || (x % 24 === 0)) ? 18 : 0;
+              d[i] = 14 + grid; d[i + 1] = 64 + grid; d[i + 2] = 138 + grid;
+            }
+            d[i + 3] = s[i + 3];
+          }
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+      }
+
+      const MATRIX_GLYPHS = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ';
+      let matrixDrops = [];
+      function renderMatrix(targetCtx) {
+        const size = state.params.matrixSize;
+        const cols = Math.floor(W / size), rows = Math.floor(H / size);
+        if (matrixDrops.length !== cols) {
+          matrixDrops = Array.from({ length: cols }, () => Math.random() * rows);
+        }
+        if (gridCanvas.width !== cols || gridCanvas.height !== rows) { gridCanvas.width = cols; gridCanvas.height = rows; }
+        gridCtx.drawImage(compCanvas, 0, 0, cols, rows);
+        const data = gridCtx.getImageData(0, 0, cols, rows).data;
+        targetCtx.fillStyle = '#040b06';
+        targetCtx.fillRect(0, 0, W, H);
+        targetCtx.font = `700 ${size}px monospace`;
+        targetCtx.textBaseline = 'top';
+        for (let x = 0; x < cols; x++) {
+          matrixDrops[x] = (matrixDrops[x] + 0.45) % (rows + 8);
+          const head = Math.floor(matrixDrops[x]);
+          for (let y = 0; y < rows; y++) {
+            const i = (y * cols + x) * 4;
+            if (data[i + 3] < 40) continue;
+            const lum = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
+            const dist = head - y;
+            const inTrail = dist >= 0 && dist < 10;
+            if (lum < 0.16 && !inTrail) continue;
+            const ch = MATRIX_GLYPHS[(x * 7 + y * 13 + (state.frameCount >> 2)) % MATRIX_GLYPHS.length];
+            if (dist === 0) targetCtx.fillStyle = '#d8ffe4';
+            else {
+              const g = Math.min(255, Math.round(80 + lum * 175 + (inTrail ? 55 : 0)));
+              targetCtx.fillStyle = `rgb(18,${g},72)`;
+            }
+            targetCtx.fillText(ch, x * size, y * size);
+          }
+        }
+      }
+
+      const FILTER_ORDER = ['stringart','retro','8bit','minecraft','ascii','thermal','comic','glitch','sketch','kaleido','neon','popart','halftone','nightvision','oilpaint','duotone','crt','blueprint','matrix','clean'];
       const FILTER_LABELS = {
         stringart: 'String Art', retro: 'Retro VHS', '8bit': '8-Bit Pixel', minecraft: 'Minecraft',
         ascii: 'ASCII Code', thermal: 'Thermal IR', comic: 'Comic Ink', glitch: 'Cyber Glitch',
         sketch: 'Sketch', kaleido: 'Kaleidoscope', neon: 'Neon Edge', popart: 'Pop-Art 4×',
-        halftone: 'Halftone', clean: 'No Filter'
+        halftone: 'Halftone', nightvision: 'Night Vision', oilpaint: 'Oil Paint', duotone: 'Duotone', crt: 'CRT Monitor', blueprint: 'Blueprint', matrix: 'Matrix Rain', clean: 'No Filter'
       };
       const HAND_CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
@@ -1547,9 +1894,14 @@
       // =========================================================================
       // MAIN RENDER LOOP + 24 FPS GUARD + <10 FPS PROMPT + ELECTRON BRIDGE
       // =========================================================================
+      // GPU-accelerated canvas for Mac/Browser Live Out (NO willReadFrequently CPU stall!)
       const liveCanvas = document.createElement('canvas'); liveCanvas.width = W; liveCanvas.height = H;
-      const liveCtx = liveCanvas.getContext('2d', { willReadFrequently: true });
+      const liveCtx = liveCanvas.getContext('2d', { alpha: false });
+      // Dedicated Windows Electron VCam readback canvas (only used when window.kromaBridge is active)
+      const bridgeCanvas = document.createElement('canvas'); bridgeCanvas.width = W; bridgeCanvas.height = H;
+      const bridgeCtx = bridgeCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
       let bridgeOn = false, lastBridgePush = 0;
+
       // Browser (Mac/any OS) mode: "Live Out" popup = clean video-only window to capture in OBS
       let liveWin = null;
       function liveOpen() { return !!(liveWin && !liveWin.closed); }
@@ -1566,8 +1918,39 @@
         v.srcObject = liveCanvas.captureStream(30);
         d.body.appendChild(v);
         v.play().catch(() => {});
-        showToast('Live Out open. Capture that window in OBS, then Start Virtual Camera');
+        showToast('Live Out open — capture that window in OBS, then Start Virtual Camera');
       }
+
+      // Background-proof Web Worker 30 FPS ticker (prevents Chrome/Electron/Safari throttling when another app is focused!)
+      let bgWorker = null;
+      let bgTickerActive = false;
+      try {
+        const wBlob = new Blob([`
+          let id = null;
+          self.onmessage = (e) => {
+            if (e.data === 'start' && !id) id = setInterval(() => self.postMessage(1), 33);
+            else if (e.data === 'stop' && id) { clearInterval(id); id = null; }
+          };
+        `], { type: 'application/javascript' });
+        bgWorker = new Worker(URL.createObjectURL(wBlob));
+        bgWorker.onmessage = () => {
+          if (bgTickerActive) renderFrameCore(performance.now());
+        };
+      } catch (_) {}
+
+      function syncBackgroundTicker() {
+        const needBg = (bridgeOn || liveOpen()) && (document.hidden || !document.hasFocus());
+        if (needBg && !bgTickerActive && bgWorker) {
+          bgTickerActive = true;
+          bgWorker.postMessage('start');
+        } else if (!needBg && bgTickerActive && bgWorker) {
+          bgTickerActive = false;
+          bgWorker.postMessage('stop');
+        }
+      }
+      document.addEventListener('visibilitychange', syncBackgroundTicker);
+      window.addEventListener('blur', syncBackgroundTicker);
+      window.addEventListener('focus', syncBackgroundTicker);
 
       function drawCover(ctx, media, tw, th) {
         const mw = media.videoWidth || media.naturalWidth || tw, mh = media.videoHeight || media.naturalHeight || th;
@@ -1575,7 +1958,10 @@
         ctx.drawImage(media, (tw - mw * scale) * 0.5, (th - mh * scale) * 0.5, mw * scale, mh * scale);
       }
 
-      function renderFrame(now) {
+      let lastFrameExec = 0;
+      function renderFrameCore(now) {
+        if (now - lastFrameExec < 14) return;
+        lastFrameExec = now;
         const t = now * 0.001;
         state.frameCount++;
 
@@ -1612,6 +1998,12 @@
               else if (state.filter === 'neon') renderNeonEdge(fxCtx);
               else if (state.filter === 'popart') renderPopArt(fxCtx);
               else if (state.filter === 'halftone') renderHalftone(fxCtx);
+              else if (state.filter === 'nightvision') renderNightVision(fxCtx);
+              else if (state.filter === 'oilpaint') renderOilPaint(fxCtx);
+              else if (state.filter === 'duotone') renderDuotone(fxCtx);
+              else if (state.filter === 'crt') renderCRT(fxCtx);
+              else if (state.filter === 'blueprint') renderBlueprint(fxCtx);
+              else if (state.filter === 'matrix') renderMatrix(fxCtx);
 
               if (state.regionMode === 'portal') {
                 outCtx.save(); outCtx.beginPath(); outCtx.arc(cx, cy, radius, 0, Math.PI * 2); outCtx.clip();
@@ -1628,19 +2020,25 @@
             outCtx.strokeStyle = 'rgba(255,255,255,0.92)'; outCtx.lineWidth = state.portal.dragging ? 3 : 2; outCtx.stroke(); outCtx.restore();
           }
 
-          // Stream to Windows 11 Virtual Camera
-          const bridgeInterval = state.turboMode ? 40 : 30;
+          // Stream to Virtual Camera (Windows Electron bridge OR Mac/Browser GPU Live Out)
+          const bridgeInterval = state.turboMode ? 40 : 33;
           if ((bridgeOn || liveOpen()) && now - lastBridgePush >= bridgeInterval) {
             lastBridgePush = now;
-            liveCtx.drawImage(outputCanvas, 0, 0, W, H);
-            if (bridgeOn) window.kromaBridge.sendFrame(liveCtx.getImageData(0, 0, W, H).data.buffer);
+            if (liveOpen()) {
+              liveCtx.drawImage(outputCanvas, 0, 0, W, H);
+            }
+            if (bridgeOn) {
+              bridgeCtx.drawImage(outputCanvas, 0, 0, W, H);
+              window.kromaBridge.sendFrame(bridgeCtx.getImageData(0, 0, W, H).data);
+            }
           }
 
-          // Hand Gesture inference (throttled further in Turbo mode to stay >= 24 FPS)
-          const gestInterval = state.turboMode ? 125 : 65;
+          // Hand Gesture inference on lightweight 320x180 canvas (9x less CPU/RAM than full 960x540!)
+          const gestInterval = state.turboMode ? 140 : (bridgeOn || liveOpen() ? 95 : 70);
           if (state.gesture.enabled && mpHands && !state.gesture.handsBusy && (now - state.gesture.lastDetectTime > gestInterval)) {
             state.gesture.handsBusy = true; state.gesture.lastDetectTime = now;
-            mpHands.send({ image: srcCanvas }).catch(() => { state.gesture.handsBusy = false; });
+            handCtx.drawImage(srcCanvas, 0, 0, HAND_W, HAND_H);
+            mpHands.send({ image: handCanvas }).catch(() => { state.gesture.handsBusy = false; });
           }
           drawGestureOverlay(outCtx);
         }
@@ -1682,6 +2080,9 @@
             }
           }
         }
+      }
+      function renderFrame(now) {
+        if (!bgTickerActive) renderFrameCore(now);
         requestAnimationFrame(renderFrame);
       }
 
@@ -1877,6 +2278,12 @@
       bindSlider('mcSizeSlider', 'mcSizeVal', 'px', (v) => state.params.mcSize = v);
       bindSlider('asciiSizeSlider', 'asciiSizeVal', 'px', (v) => state.params.asciiSize = v);
       bindSlider('thermalGainSlider', 'thermalGainVal', '', (v) => state.params.thermalGain = v);
+      bindSlider('thermalSkinSlider', 'thermalSkinVal', '%', (v) => state.params.thermalSkin = v);
+      bindSlider('nvGainSlider', 'nvGainVal', '', (v) => state.params.nvGain = v);
+      bindSlider('oilLevelsSlider', 'oilLevelsVal', '', (v) => state.params.oilLevels = v);
+      bindSlider('crtMaskSlider', 'crtMaskVal', '%', (v) => state.params.crtMask = v);
+      bindSlider('bpEdgeSlider', 'bpEdgeVal', '', (v) => state.params.bpEdge = v);
+      bindSlider('matrixSizeSlider', 'matrixSizeVal', 'px', (v) => state.params.matrixSize = v);
       bindSlider('comicEdgeSlider', 'comicEdgeVal', '', (v) => state.params.comicEdge = v);
       bindSlider('glitchAmtSlider', 'glitchAmtVal', '%', (v) => state.params.glitchAmt = v);
       bindSlider('sketchDarkSlider', 'sketchDarkVal', '', (v) => state.params.sketchDark = v);
@@ -1898,13 +2305,22 @@
         state.bg.fill = b.dataset.bgfill; setBgMode('hide');
         document.querySelectorAll('.bg-fill-btn').forEach((x) => x.className = x.dataset.bgfill === state.bg.fill ? 'bg-fill-btn py-1.5 rounded-lg text-[11px] font-bold border-[1.5px] border-[#141412] bg-[#16241d] text-[#faf7f2]' : 'bg-fill-btn py-1.5 rounded-lg text-[11px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]');
       }));
+      document.querySelectorAll('.ir-pal-btn').forEach((b) => b.addEventListener('click', () => {
+        state.params.thermalPalette = b.dataset.irpal;
+        document.querySelectorAll('.ir-pal-btn').forEach((x) => x.className = x.dataset.irpal === state.params.thermalPalette ? 'ir-pal-btn py-1.5 rounded-lg text-[10px] font-bold border-[1.5px] border-[#141412] bg-[#ff4b22] text-[#faf7f2]' : 'ir-pal-btn py-1.5 rounded-lg text-[10px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]');
+      }));
+      document.querySelectorAll('.duo-pal-btn').forEach((b) => b.addEventListener('click', () => {
+        state.params.duoPalette = b.dataset.duopal;
+        document.querySelectorAll('.duo-pal-btn').forEach((x) => x.className = x.dataset.duopal === state.params.duoPalette ? 'duo-pal-btn py-1.5 rounded-lg text-[10px] font-bold border-[1.5px] border-[#141412] bg-[#ff4b22] text-[#faf7f2]' : 'duo-pal-btn py-1.5 rounded-lg text-[10px] font-semibold border-[1.5px] border-[#141412] bg-[#faf7f2] text-[#141412]');
+      }));
 
       const bindCheck = (id, fn) => document.getElementById(id).addEventListener('change', (e) => fn(e.target.checked));
       bindCheck('retroOsdToggle', (v) => state.params.retroOsd = v);
       bindCheck('bitDitherToggle', (v) => state.params.bitDither = v);
       bindCheck('mcBevelToggle', (v) => state.params.mcBevel = v);
       bindCheck('asciiColorToggle', (v) => state.params.asciiColor = v);
-      bindCheck('thermalNeonToggle', (v) => state.params.thermalNeon = v);
+      bindCheck('thermalHudToggle', (v) => state.params.thermalHud = v);
+      bindCheck('nvScopeToggle', (v) => state.params.nvScope = v);
       bindCheck('comicDotsToggle', (v) => state.params.comicDots = v);
       bindCheck('sketchInvertToggle', (v) => state.params.sketchInvert = v);
       bindCheck('kaleidoSpinToggle', (v) => state.params.kaleidoSpin = v);

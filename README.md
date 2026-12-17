@@ -1,7 +1,7 @@
 # KROMA CAM — Smart Virtual Camera Studio
 
 **Publisher:** TheWhales India  
-**Version:** 1.0.4  
+**Version:** 1.0.5  
 **Platform:** Windows 11 (x64)
 
 KROMA CAM installs as a single desktop application and registers a native Windows 11 virtual camera named **KROMA Camera**. Google Meet, Zoom, Chrome, WhatsApp Desktop, and the Windows Camera app can select it directly—no OBS required.
@@ -10,7 +10,7 @@ KROMA CAM installs as a single desktop application and registers a native Window
 
 ## 1. Installation & First-Time Walkthrough
 
-1. Download and run **`KROMA-CAM-Setup-1.0.4-TheWhalesIndia.exe`**.
+1. Download and run **`KROMA-CAM-Setup-1.0.5-TheWhalesIndia.exe`**.
 2. When prompted:
    > **"Do you trust FHasan (TWIN) with this installation?"**
    Click **Yes** to continue (or **No** to cancel).
@@ -56,7 +56,7 @@ Install **Visual Studio 2022 Build Tools** (*Desktop development with C++* + Win
 build_native.bat
 build_installer.bat
 ```
-Result: `app\dist\KROMA-CAM-Setup-1.0.4-TheWhalesIndia.exe`.
+Result: `app\dist\KROMA-CAM-Setup-1.0.5-TheWhalesIndia.exe`.
 
 ---
 
@@ -67,5 +67,5 @@ Result: `app\dist\KROMA-CAM-Setup-1.0.4-TheWhalesIndia.exe`.
 - **License:** Virtual camera source derived from Simon Mourier's MIT-licensed `VCamSample` (`native/source/LICENSE-VCamSample.txt`).
 
 ## Auto-Release on Commit (GitHub Actions)
-- Pushing any commit to `main` automatically builds the native virtual camera (`kromacam_host.exe` + `VCamSampleSource.dll`) and the Windows installer, moves/creates the `v1.0.4` tag, and creates or updates the **KROMA CAM v1.0.4** GitHub Release with the latest `.exe` attached.
+- Pushing any commit to `main` automatically builds the native virtual camera (`kromacam_host.exe` + `VCamSampleSource.dll`) and the Windows installer, moves/creates the `v1.0.5` tag, and creates or updates the **KROMA CAM v1.0.5** GitHub Release with the latest `.exe` attached.
 - To publish a new version later, bump `"version"` in `app/package.json` and push to `main`.

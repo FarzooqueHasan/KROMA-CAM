@@ -53,9 +53,12 @@ function startHost() {
 
 ipcMain.on('frame', (_e, data) => {
   if (!host || !hostReady || !host.stdin.writable) return;
-  if (data.byteLength !== FRAME_BYTES) return;
-  if (host.stdin.writableLength > FRAME_BYTES * 2) return; // host is behind: drop frame
-  host.stdin.write(Buffer.from(data));
+  const buf = Buffer.isBuffer(data)
+    ? data
+    : (ArrayBuffer.isView(data) ? Buffer.from(data.buffer, data.byteOffset, data.byteLength) : Buffer.from(data));
+  if (buf.byteLength !== FRAME_BYTES) return;
+  if (host.stdin.writableLength > FRAME_BYTES) return; // drop frame immediately if pipe has backlog
+  host.stdin.write(buf);
 });
 ipcMain.handle('vcam-get-status', () => lastStatus);
 
