@@ -184,15 +184,15 @@ impl KromaStudioApp {
         visuals.faint_bg_color = SAND;
         visuals.override_text_color = Some(INK);
         visuals.selection.bg_fill = VERMILION;
-        visuals.selection.stroke = Stroke::new(1.5, INK);
+        visuals.selection.stroke = Stroke::new(1.5_f32, INK);
         visuals.widgets.inactive.bg_fill = CARD;
         visuals.widgets.inactive.weak_bg_fill = CARD;
-        visuals.widgets.inactive.bg_stroke = Stroke::new(1.2, INK);
+        visuals.widgets.inactive.bg_stroke = Stroke::new(1.2_f32, INK);
         visuals.widgets.hovered.bg_fill = SAND;
-        visuals.widgets.hovered.bg_stroke = Stroke::new(1.5, INK);
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, INK);
         visuals.widgets.active.bg_fill = VERMILION;
-        visuals.widgets.active.bg_stroke = Stroke::new(1.5, INK);
-        visuals.window_stroke = Stroke::new(2.0, INK);
+        visuals.widgets.active.bg_stroke = Stroke::new(1.5_f32, INK);
+        visuals.window_stroke = Stroke::new(2.0_f32, INK);
         ctx.set_visuals(visuals);
     }
 
@@ -211,11 +211,16 @@ impl KromaStudioApp {
     }
 
     fn commit_clean_plate(&mut self) {
-        if let Ok(cam) = self.latest_cam.lock() {
+        let saved = if let Ok(cam) = self.latest_cam.lock() {
             if let Some(g) = &self.gpu {
                 g.upload_clean_plate(&cam);
             }
             let _ = fs::write(data_dir().join("clean_plate.rgba"), &*cam);
+            true
+        } else {
+            false
+        };
+        if saved {
             self.has_clean_plate = true;
             self.uniforms.has_clean_plate = 1;
             self.push_toast("Empty room saved! Persisted for future launches.");
@@ -245,7 +250,7 @@ fn pill_button(ui: &mut egui::Ui, text: &str, active: bool, fill_active: Color32
     ui.add(
         egui::Button::new(RichText::new(text).color(fg).strong().size(12.5))
             .fill(fill)
-            .stroke(Stroke::new(1.5, INK))
+            .stroke(Stroke::new(1.5_f32, INK))
             .rounding(Rounding::same(18.0))
             .min_size(Vec2::new(0.0, 28.0)),
     )
@@ -352,7 +357,7 @@ impl eframe::App for KromaStudioApp {
 
         // TOP EDITORIAL HEADER
         egui::TopBottomPanel::top("header")
-            .frame(egui::Frame::none().fill(CARD).inner_margin(Margin::symmetric(16.0, 10.0)).stroke(Stroke::new(1.5, INK)))
+            .frame(egui::Frame::none().fill(CARD).inner_margin(Margin::symmetric(16.0, 10.0)).stroke(Stroke::new(1.5_f32, INK)))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("KROMA CAM").size(20.0).strong().color(INK));
@@ -366,7 +371,7 @@ impl eframe::App for KromaStudioApp {
                     ui.add_space(6.0);
                     egui::Frame::none()
                         .fill(SAND)
-                        .stroke(Stroke::new(1.2, INK))
+                        .stroke(Stroke::new(1.2_f32, INK))
                         .rounding(Rounding::same(12.0))
                         .inner_margin(Margin::symmetric(10.0, 3.0))
                         .show(ui, |ui| {
@@ -378,7 +383,7 @@ impl eframe::App for KromaStudioApp {
                         let fps_fg = if self.fps >= 10.0 && self.fps < 24.0 { INK } else { PAPER };
                         egui::Frame::none()
                             .fill(fps_bg)
-                            .stroke(Stroke::new(1.2, INK))
+                            .stroke(Stroke::new(1.2_f32, INK))
                             .rounding(Rounding::same(12.0))
                             .inner_margin(Margin::symmetric(10.0, 4.0))
                             .show(ui, |ui| {
@@ -412,12 +417,12 @@ impl eframe::App for KromaStudioApp {
         // RIGHT EDITORIAL 3-TAB STUDIO RAIL
         egui::SidePanel::right("studio_rail")
             .exact_width(365.0)
-            .frame(egui::Frame::none().fill(CARD).inner_margin(Margin::same(14.0)).stroke(Stroke::new(1.5, INK)))
+            .frame(egui::Frame::none().fill(CARD).inner_margin(Margin::same(14.0)).stroke(Stroke::new(1.5_f32, INK)))
             .show(ctx, |ui| {
                 // 3 Numbered Tabs
                 egui::Frame::none()
                     .fill(SAND)
-                    .stroke(Stroke::new(1.5, INK))
+                    .stroke(Stroke::new(1.5_f32, INK))
                     .rounding(Rounding::same(20.0))
                     .inner_margin(Margin::same(4.0))
                     .show(ui, |ui| {
@@ -455,7 +460,7 @@ impl eframe::App for KromaStudioApp {
                                 let label = format!("{:02}  {}", idx + 1, fk.label());
                                 let btn = egui::Button::new(RichText::new(label).strong().size(12.0).color(fg))
                                     .fill(fill)
-                                    .stroke(Stroke::new(1.4, INK))
+                                    .stroke(Stroke::new(1.4_f32, INK))
                                     .rounding(Rounding::same(10.0))
                                     .min_size(Vec2::new(160.0, 32.0));
                                 if ui.add(btn).clicked() {
@@ -471,7 +476,7 @@ impl eframe::App for KromaStudioApp {
                         ui.add_space(12.0);
                         egui::Frame::none()
                             .fill(PAPER)
-                            .stroke(Stroke::new(1.5, INK))
+                            .stroke(Stroke::new(1.5_f32, INK))
                             .rounding(Rounding::same(14.0))
                             .inner_margin(Margin::same(12.0))
                             .show(ui, |ui| {
@@ -521,7 +526,7 @@ impl eframe::App for KromaStudioApp {
                         ui.add_space(12.0);
                         egui::Frame::none()
                             .fill(PAPER)
-                            .stroke(Stroke::new(1.5, INK))
+                            .stroke(Stroke::new(1.5_f32, INK))
                             .rounding(Rounding::same(14.0))
                             .inner_margin(Margin::same(12.0))
                             .show(ui, |ui| {
@@ -552,7 +557,7 @@ impl eframe::App for KromaStudioApp {
                         ui.add_space(8.0);
                         egui::Frame::none()
                             .fill(PINE)
-                            .stroke(Stroke::new(1.5, INK))
+                            .stroke(Stroke::new(1.5_f32, INK))
                             .rounding(Rounding::same(14.0))
                             .inner_margin(Margin::same(12.0))
                             .show(ui, |ui| {
@@ -573,7 +578,7 @@ impl eframe::App for KromaStudioApp {
                         ui.add_space(10.0);
                         egui::Frame::none()
                             .fill(PAPER)
-                            .stroke(Stroke::new(1.5, INK))
+                            .stroke(Stroke::new(1.5_f32, INK))
                             .rounding(Rounding::same(14.0))
                             .inner_margin(Margin::same(12.0))
                             .show(ui, |ui| {
@@ -590,7 +595,7 @@ impl eframe::App for KromaStudioApp {
                         ui.add_space(10.0);
                         egui::Frame::none()
                             .fill(PAPER)
-                            .stroke(Stroke::new(1.5, INK))
+                            .stroke(Stroke::new(1.5_f32, INK))
                             .rounding(Rounding::same(14.0))
                             .inner_margin(Margin::same(12.0))
                             .show(ui, |ui| {
@@ -604,7 +609,7 @@ impl eframe::App for KromaStudioApp {
 
         // BOTTOM EDITORIAL DOCK
         egui::TopBottomPanel::bottom("dock")
-            .frame(egui::Frame::none().fill(CARD).inner_margin(Margin::symmetric(16.0, 10.0)).stroke(Stroke::new(1.5, INK)))
+            .frame(egui::Frame::none().fill(CARD).inner_margin(Margin::symmetric(16.0, 10.0)).stroke(Stroke::new(1.5_f32, INK)))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     let fx_on = self.uniforms.fx_enabled == 1;
@@ -646,7 +651,7 @@ impl eframe::App for KromaStudioApp {
             .show(ctx, |ui| {
                 egui::Frame::none()
                     .fill(PINE)
-                    .stroke(Stroke::new(2.0, INK))
+                    .stroke(Stroke::new(2.0_f32, INK))
                     .rounding(Rounding::same(16.0))
                     .inner_margin(Margin::same(8.0))
                     .show(ui, |ui| {
@@ -686,29 +691,29 @@ impl eframe::App for KromaStudioApp {
                                             egui::pos2(r.left() + h.min_x * r.width(), r.top() + h.min_y * r.height()),
                                             egui::pos2(r.left() + h.max_x * r.width(), r.top() + h.max_y * r.height()),
                                         );
-                                        painter.rect_stroke(hrect, Rounding::same(8.0), Stroke::new(1.8, MARIGOLD));
+                                        painter.rect_stroke(hrect, Rounding::same(8.0), Stroke::new(1.8_f32, MARIGOLD));
                                         for &(tx, ty) in &h.tips {
                                             let pt = egui::pos2(r.left() + tx * r.width(), r.top() + ty * r.height());
                                             painter.circle_filled(pt, 4.5, VERMILION);
-                                            painter.circle_stroke(pt, 4.5, Stroke::new(1.2, PAPER));
+                                            painter.circle_stroke(pt, 4.5, Stroke::new(1.2_f32, PAPER));
                                         }
                                     }
                                     if self.gesture_tel.hands.len() == 2 {
                                         let p0 = egui::pos2(r.left() + self.gesture_tel.hands[0].cx * r.width(), r.top() + self.gesture_tel.hands[0].cy * r.height());
                                         let p1 = egui::pos2(r.left() + self.gesture_tel.hands[1].cx * r.width(), r.top() + self.gesture_tel.hands[1].cy * r.height());
-                                        painter.line_segment([p0, p1], Stroke::new(2.5, MARIGOLD));
+                                        painter.line_segment([p0, p1], Stroke::new(2.5_f32, MARIGOLD));
                                     }
                                     if self.gesture_tel.hold_progress > 0.02 {
                                         let hc = egui::pos2(r.left() + self.gesture_tel.hold_pos.0 * r.width(), r.top() + self.gesture_tel.hold_pos.1 * r.height());
                                         let rad = 26.0;
-                                        painter.circle_stroke(hc, rad, Stroke::new(3.0, Color32::from_white_alpha(80)));
+                                        painter.circle_stroke(hc, rad, Stroke::new(3.0_f32, Color32::from_white_alpha(80)));
                                         let steps = ((self.gesture_tel.hold_progress * 28.0) as usize).max(2);
                                         let mut pts = Vec::with_capacity(steps + 1);
                                         for s in 0..=steps {
                                             let a = -std::f32::consts::FRAC_PI_2 + (s as f32 / 28.0) * std::f32::consts::TAU;
                                             pts.push(egui::pos2(hc.x + a.cos() * rad, hc.y + a.sin() * rad));
                                         }
-                                        painter.add(egui::Shape::line(pts, Stroke::new(4.0, VERMILION)));
+                                        painter.add(egui::Shape::line(pts, Stroke::new(4.0_f32, VERMILION)));
                                     }
                                     if let Some(pose_lbl) = self.gesture_tel.pose {
                                         let badge = egui::Rect::from_min_size(r.min + Vec2::new(14.0, r.height() - 40.0), Vec2::new(185.0, 26.0));

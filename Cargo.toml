@@ -8,5 +8,3 @@ members = [
 [workspace.package]
 version = "2.2.0"
 edition = "2021"
-authors = ["TheWhales India <FHasan (TWIN)>"]
-license = "MIT"
