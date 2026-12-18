@@ -506,6 +506,7 @@ impl eframe::App for KromaStudioApp {
                         .get(self.selected_cam_idx)
                         .cloned()
                         .unwrap_or_else(|| "1: Default Webcam".into());
+                    let mut switched_cam: Option<String> = None;
                     egui::ComboBox::from_id_salt("cam_picker")
                         .selected_text(RichText::new(cur_cam_lbl).size(11.5).strong())
                         .width(175.0)
@@ -513,10 +514,13 @@ impl eframe::App for KromaStudioApp {
                             for (i, name) in self.camera_names.iter().enumerate() {
                                 if ui.selectable_value(&mut self.selected_cam_idx, i, name).clicked() {
                                     self.desired_cam_idx.store(i, Ordering::Relaxed);
-                                    self.push_toast(format!("Switched camera to {name}"));
+                                    switched_cam = Some(name.clone());
                                 }
                             }
                         });
+                    if let Some(name) = switched_cam {
+                        self.push_toast(format!("Switched camera to {name}"));
+                    }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let fps_bg = if self.fps >= 24.0 {
