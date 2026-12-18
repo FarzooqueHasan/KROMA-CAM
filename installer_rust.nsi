@@ -15,13 +15,14 @@ RequestExecutionLevel admin
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
-  MessageBox MB_YESNO|MB_ICONQUESTION "Do you trust FHasan (TWIN) with this installation?$\r$\n$\r$\nPublisher: TheWhales India$\r$\nVersion: v2.2$\r$\nInstalls KROMA CAM (Rust 60 FPS + MediaPipe Hand AI) and registers the KROMA Camera virtual webcam on Windows 11." IDYES +2
+  MessageBox MB_YESNO|MB_ICONQUESTION "Do you trust FHasan (TWIN) with this installation?$\r$\n$\r$\nPublisher: TheWhales India$\r$\nVersion: v2.2$\r$\nInstalls KROMA CAM (Rust 60 FPS Zero-Copy wgpu + MediaPipe ONNX Hand AI) and registers the KROMA Camera virtual webcam on Windows 11." IDYES +2
   Abort
 FunctionEnd
 
 Section "Install"
   SetOutPath "$INSTDIR"
   File "target\release\kroma-app.exe"
+  File /nonfatal "target\release\*.dll"
 
   SetOutPath "$INSTDIR\models"
   File "models\palm_detection_mediapipe_2023feb.onnx"
@@ -56,6 +57,7 @@ Section "Uninstall"
   Delete "$INSTDIR\native\VCamSampleSource.dll"
   Delete "$INSTDIR\native\kromacam_host.exe"
   RMDir "$INSTDIR\native"
+  Delete "$INSTDIR\*.dll"
   Delete "$INSTDIR\kroma-app.exe"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
