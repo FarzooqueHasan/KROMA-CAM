@@ -256,6 +256,7 @@
 
           <div class="flex items-center bg-[#e6dfd3] p-0.5 rounded-full border-[1.5px] border-[#141412]">
             <button id="regionPortalBtn" class="px-3 py-1 rounded-full text-xs font-bold bg-[#141412] text-[#faf7f2] transition">Portal Ring</button>
+            <button id="regionHandQuadBtn" class="px-3 py-1 rounded-full text-xs font-semibold text-[#57534a] hover:text-[#141412] transition">Hand Frame</button>
             <button id="regionFullBtn" class="px-3 py-1 rounded-full text-xs font-semibold text-[#57534a] hover:text-[#141412] transition">Full Frame</button>
           </div>
 
@@ -328,6 +329,10 @@
               <button data-filter="comic" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
                 <span class="text-xs font-bold truncate">Comic Ink</span>
                 <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">07</span>
+              </button>
+              <button data-filter="spiderverse" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
+                <span class="text-xs font-bold truncate">Spider-Verse</span>
+                <span class="font-mono-tech text-[10px] text-[#57534a] shrink-0">21</span>
               </button>
               <button data-filter="glitch" class="filter-btn btn-press px-3 py-2 rounded-xl border-[1.5px] border-[#141412] bg-[#f2ede4] hover:bg-[#e6dfd3] text-[#141412] text-left flex items-center justify-between gap-2">
                 <span class="text-xs font-bold truncate">Cyber Glitch</span>
@@ -458,6 +463,11 @@
             <div id="ctrl-comic" class="ctrl-group hidden space-y-3">
               <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Ink Threshold</span><span id="comicEdgeVal" class="font-mono-tech text-[#141412] font-bold">42</span></div><input id="comicEdgeSlider" type="range" min="18" max="90" value="42" /></div>
               <label class="flex items-center justify-between text-[11px] font-semibold text-[#141412] cursor-pointer"><span>Halftone Dots</span><input id="comicDotsToggle" type="checkbox" checked class="accent-[#ff4b22] w-4 h-4" /></label>
+            </div>
+
+            <div id="ctrl-spiderverse" class="ctrl-group hidden space-y-3">
+              <div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span class="font-semibold text-[#57534a]">Ink Boldness</span><span id="svEdgeVal" class="font-mono-tech text-[#141412] font-bold">34</span></div><input id="svEdgeSlider" type="range" min="16" max="80" value="34" /></div>
+              <label class="flex items-center justify-between text-[11px] font-semibold text-[#141412] cursor-pointer"><span>Ben-Day Halftone Dots</span><input id="svDotsToggle" type="checkbox" checked class="accent-[#ff4b22] w-4 h-4" /></label>
             </div>
 
             <div id="ctrl-glitch" class="ctrl-group hidden space-y-3">
@@ -625,6 +635,14 @@
               <input id="gestThumbCloakToggle" type="checkbox" checked class="accent-[#ff4b22] w-4 h-4" />
             </label>
             <div class="border-t border-[#141412]/15"></div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-bold text-[#141412]">05 &middot; Hand Frame Portal</div>
+                <span class="font-mono-tech text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#16241d] text-[#f2b705]">2-HAND QUAD</span>
+              </div>
+              <div class="text-[11px] text-[#57534a] leading-relaxed">Select <strong>Hand Frame</strong> in the dock. Hold both hands up to stretch &amp; tilt a live 4-corner portal; spread hands wide to glitch-snap into <strong>Full Frame</strong>.</div>
+            </div>
+            <div class="border-t border-[#141412]/15"></div>
             <label class="flex items-center justify-between gap-2 text-xs font-semibold text-[#141412] cursor-pointer">
               <span>Show Hand Skeleton &amp; Hold Ring</span>
               <input id="gestOverlayToggle" type="checkbox" checked class="accent-[#ff4b22] w-4 h-4" />
@@ -743,6 +761,7 @@
         mirror: true, // Mirror ON by default
         turboMode: false,
         portal: { x: 0.5, y: 0.5, r: 0.38, dragging: false },
+        handQuad: { active: false, corners: null, smoothCorners: null, lastSeenAt: 0, snappedFull: false, glitchUntil: 0, glitchSeed: 0, spanX: 0 },
         bg: {
           mode: 'normal', // 'normal' | 'hide' | 'cloak'
           fill: 'blur',
@@ -796,6 +815,7 @@
           bpEdge: 28,
           matrixSize: 12,
           comicEdge: 42, comicDots: true,
+          svEdge: 34, svDots: true,
           glitchAmt: 65,
           sketchDark: 1.4, sketchInvert: false,
           kaleidoWedges: 8, kaleidoSpin: true,
@@ -1467,6 +1487,89 @@
         work480Ctx.putImageData(work480OutImg, 0, 0); targetCtx.clearRect(0,0,W,H); targetCtx.drawImage(work480, 0, 0, W, H);
       }
 
+      function renderSpiderVerse(targetCtx) {
+        work480Ctx.drawImage(compCanvas, 0, 0, HW, HH);
+        const s = work480Ctx.getImageData(0, 0, HW, HH).data, d = work480OutImg.data;
+        const edgeT = state.params.svEdge, dots = state.params.svDots;
+        for (let i = 0, p = 0; i < s.length; i += 4, p++) luma480[p] = (s[i]*77 + s[i+1]*150 + s[i+2]*29) >> 8;
+        for (let y = 1; y < HH - 1; y++) {
+          for (let x = 1; x < HW - 1; x++) {
+            const p = y * HW + x, i = p * 4;
+            if (s[i+3] < 40) { d[i+3] = 0; continue; }
+            const gx = luma480[p+1] - luma480[p-1];
+            const gy = luma480[p+HW] - luma480[p-HW];
+            const edge = Math.abs(gx) + Math.abs(gy);
+            if (edge > edgeT * 1.35) {
+              // Bold Spider-Verse ink line
+              d[i] = 16; d[i+1] = 11; d[i+2] = 28; d[i+3] = 255;
+            } else if (edge > edgeT * 0.92) {
+              // Chromatic magenta / cyan comic rim accent on directional edges
+              if (gx > 0) { d[i] = 255; d[i+1] = 46; d[i+2] = 158; d[i+3] = 255; }
+              else { d[i] = 0; d[i+1] = 229; d[i+2] = 255; d[i+3] = 255; }
+            } else {
+              // Cel-shaded posterized palette with high saturation + cool comic shadows
+              let r = Math.round(s[i] / 51) * 51;
+              let g = Math.round(s[i+1] / 51) * 51;
+              let b = Math.round(s[i+2] / 51) * 51;
+              const avg = (r + g + b) / 3;
+              r = Math.max(0, Math.min(255, avg + (r - avg) * 1.65));
+              g = Math.max(0, Math.min(255, avg + (g - avg) * 1.55));
+              b = Math.max(0, Math.min(255, avg + (b - avg) * 1.72));
+              const lum = luma480[p];
+              if (lum < 88) {
+                // Deep violet-indigo shadow lift
+                r = Math.min(255, r * 0.78 + 26);
+                g = Math.min(255, g * 0.68 + 14);
+                b = Math.min(255, b * 0.96 + 52);
+              } else if (lum > 195) {
+                // Crisp warm highlight pop
+                r = Math.min(255, r + 18);
+                g = Math.min(255, g + 10);
+                b = Math.min(255, b + 14);
+              }
+              // Angled Ben-Day halftone dots in midtones & shadows
+              if (dots) {
+                const u = (x + y) % 5, v = (x - y + 4096) % 5;
+                if (lum < 155 && u === 0 && v === 0) {
+                  r = Math.max(0, r * 0.58 + 28);
+                  g = Math.max(0, g * 0.45);
+                  b = Math.min(255, b * 0.75 + 48);
+                } else if (lum >= 155 && lum < 215 && ((x + y) % 7 === 0) && ((x - y + 4096) % 7 === 0)) {
+                  r = Math.min(255, r + 24);
+                  g = Math.max(0, g * 0.88);
+                  b = Math.min(255, b + 28);
+                }
+              }
+              d[i] = r; d[i+1] = g; d[i+2] = b; d[i+3] = 255;
+            }
+          }
+        }
+        work480Ctx.putImageData(work480OutImg, 0, 0);
+        targetCtx.clearRect(0, 0, W, H);
+        targetCtx.drawImage(work480, 0, 0, W, H);
+      }
+
+      function drawSliceGlitch(ctx, src, nowMs, seed) {
+        const remain = Math.max(0, state.handQuad.glitchUntil - nowMs);
+        const progress = Math.min(1, remain / 260);
+        const bands = 11;
+        ctx.save();
+        for (let k = 0; k < bands; k++) {
+          const hash = Math.sin(seed * 0.017 + k * 73.13 + nowMs * 0.045);
+          const sy = Math.floor((k / bands) * H);
+          const sh = Math.ceil(H / bands) + 2;
+          const dx = Math.round(hash * 62 * progress);
+          ctx.drawImage(src, 0, sy, W, sh, dx, sy, W, sh);
+          if (Math.abs(hash) > 0.35) {
+            ctx.fillStyle = hash > 0
+              ? `rgba(255, 42, 157, ${(0.28 * progress).toFixed(2)})`
+              : `rgba(0, 229, 255, ${(0.28 * progress).toFixed(2)})`;
+            ctx.fillRect(0, sy, W, Math.max(3, Math.floor(sh * 0.28)));
+          }
+        }
+        ctx.restore();
+      }
+
       function renderGlitch(targetCtx, t) {
         const amt = state.params.glitchAmt / 100;
         targetCtx.clearRect(0,0,W,H); targetCtx.drawImage(compCanvas, 0, 0, W, H);
@@ -1726,10 +1829,10 @@
         }
       }
 
-      const FILTER_ORDER = ['stringart','retro','8bit','minecraft','ascii','thermal','comic','glitch','sketch','kaleido','neon','popart','halftone','nightvision','oilpaint','duotone','crt','blueprint','matrix','clean'];
+      const FILTER_ORDER = ['stringart','retro','8bit','minecraft','ascii','thermal','comic','spiderverse','glitch','sketch','kaleido','neon','popart','halftone','nightvision','oilpaint','duotone','crt','blueprint','matrix','clean'];
       const FILTER_LABELS = {
         stringart: 'String Art', retro: 'Retro VHS', '8bit': '8-Bit Pixel', minecraft: 'Minecraft',
-        ascii: 'ASCII Code', thermal: 'Thermal IR', comic: 'Comic Ink', glitch: 'Cyber Glitch',
+        ascii: 'ASCII Code', thermal: 'Thermal IR', comic: 'Comic Ink', spiderverse: 'Spider-Verse', glitch: 'Cyber Glitch',
         sketch: 'Sketch', kaleido: 'Kaleidoscope', neon: 'Neon Edge', popart: 'Pop-Art 4×',
         halftone: 'Halftone', nightvision: 'Night Vision', oilpaint: 'Oil Paint', duotone: 'Duotone', crt: 'CRT Monitor', blueprint: 'Blueprint', matrix: 'Matrix Rain', clean: 'No Filter'
       };
@@ -1801,8 +1904,68 @@
             g.pinchLostAt = 0;
             const infos = lms.map(classifyHandPose);
 
+            // Two-Hand Quad Portal ("Hand Frame") mode — live 4-corner quadrilateral between both hands + wide-spread Full-Frame glitch snap
+            if (state.regionMode === 'handquad') {
+              const hq = state.handQuad;
+              if (lms.length >= 2) {
+                const pair = [0, 1].map((idx) => {
+                  const lm = lms[idx];
+                  const S = Math.max(0.04, Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y));
+                  const pTop = lm[8].y <= lm[4].y ? lm[8] : lm[4];
+                  const pBot = lm[8].y <= lm[4].y ? lm[4] : lm[8];
+                  const pinchSpan = Math.hypot(lm[8].x - lm[4].x, lm[8].y - lm[4].y) / S;
+                  const openFactor = Math.max(0, Math.min(1, (pinchSpan - 0.35) / 0.72));
+                  let topX = pTop.x * 0.75 + lm[8].x * 0.25;
+                  let topY = Math.min(pTop.y, lm[12].y * 0.25 + pTop.y * 0.75);
+                  let botX = pBot.x + (lm[0].x - pBot.x) * (0.28 * openFactor);
+                  let botY = pBot.y + (lm[0].y - pBot.y) * (0.48 * openFactor);
+                  if (botY - topY < 0.055) {
+                    const midY = (topY + botY) * 0.5;
+                    topY = Math.max(0.02, midY - 0.028);
+                    botY = Math.min(0.98, midY + 0.028);
+                  }
+                  return { palmX: lm[9].x, top: { x: topX, y: topY }, bot: { x: botX, y: botY } };
+                }).sort((a, b) => a.palmX - b.palmX);
+
+                const leftH = pair[0], rightH = pair[1];
+                const rawCorners = [leftH.top, rightH.top, rightH.bot, leftH.bot];
+                if (!hq.smoothCorners) {
+                  hq.smoothCorners = rawCorners.map((pt) => ({ x: pt.x, y: pt.y }));
+                } else {
+                  const alpha = 0.42;
+                  for (let k = 0; k < 4; k++) {
+                    hq.smoothCorners[k].x += (rawCorners[k].x - hq.smoothCorners[k].x) * alpha;
+                    hq.smoothCorners[k].y += (rawCorners[k].y - hq.smoothCorners[k].y) * alpha;
+                  }
+                }
+                hq.corners = rawCorners;
+                hq.lastSeenAt = nowMs;
+                hq.active = true;
+                hq.spanX = rightH.palmX - leftH.palmX;
+
+                if (!hq.snappedFull && hq.spanX > 0.62) {
+                  hq.snappedFull = true;
+                  hq.glitchUntil = nowMs + 280;
+                  hq.glitchSeed = nowMs;
+                  showToast('Dimension Shift — Full Frame');
+                } else if (hq.snappedFull && hq.spanX < 0.50) {
+                  hq.snappedFull = false;
+                  hq.glitchUntil = nowMs + 220;
+                  hq.glitchSeed = nowMs;
+                  showToast('Hand Frame Recaptured');
+                }
+
+                g.mode = 'NEUTRAL'; g.pinchDrag.active = false; g.dwellPose = null; g.dwellFrames = 0;
+                stEl.textContent = hq.snappedFull ? 'Hand Frame • Full Dimension' : 'Hand Frame • 2-Hand Portal';
+                return;
+              } else {
+                if (nowMs - hq.lastSeenAt > 240) hq.active = false;
+              }
+            }
+
+
             const engaging = infos.filter((p) => p.pinchEngage), held = infos.filter((p) => !p.pinchRelease);
-            if (g.resizeEnabled && g.mode === 'PINCH_ACTIVE') {
+            if (g.resizeEnabled && state.regionMode !== 'handquad' && g.mode === 'PINCH_ACTIVE') {
               if (held.length === 0) { g.mode = 'POST_PINCH_LOCKOUT'; g.lockoutUntil = nowMs + 400; g.pinchDrag.active = false; g.dwellPose = null; g.dwellFrames = 0; return; }
               const pd = g.pinchDrag;
               if (held.length >= 2) {
@@ -1819,7 +1982,7 @@
               stEl.textContent = `Resizing portal • ${Math.round(state.portal.r * 100)}%`;
               return;
             }
-            if (g.resizeEnabled && engaging.length > 0) {
+            if (g.resizeEnabled && state.regionMode !== 'handquad' && engaging.length > 0) {
               g.pinchConfirmFrames++; g.dwellPose = null; g.dwellFrames = 0;
               if (g.pinchConfirmFrames >= 2) { g.mode = 'PINCH_ACTIVE'; g.pinchConfirmFrames = 0; g.pinchDrag.active = false; }
               return;
@@ -1982,35 +2145,119 @@
           const cx = state.portal.x * W, cy = state.portal.y * H, radius = state.portal.r * H;
 
           if (filterActive) {
-            if (state.filter === 'stringart') {
-              renderStringArt(outCtx, state.regionMode === 'portal' ? cx : W*0.5, state.regionMode === 'portal' ? cy : H*0.5, state.regionMode === 'portal' ? radius : Math.hypot(W, H)*0.52);
-            } else {
-              fxCtx.clearRect(0, 0, W, H);
-              if (state.filter === 'retro') renderRetroVHS(fxCtx, t);
-              else if (state.filter === '8bit') render8Bit(fxCtx);
-              else if (state.filter === 'minecraft') renderMinecraft(fxCtx);
-              else if (state.filter === 'ascii') renderASCII(fxCtx);
-              else if (state.filter === 'thermal') renderThermal(fxCtx);
-              else if (state.filter === 'comic') renderComic(fxCtx);
-              else if (state.filter === 'glitch') renderGlitch(fxCtx, t);
-              else if (state.filter === 'sketch') renderSketch(fxCtx);
-              else if (state.filter === 'kaleido') renderKaleidoscope(fxCtx, t);
-              else if (state.filter === 'neon') renderNeonEdge(fxCtx);
-              else if (state.filter === 'popart') renderPopArt(fxCtx);
-              else if (state.filter === 'halftone') renderHalftone(fxCtx);
-              else if (state.filter === 'nightvision') renderNightVision(fxCtx);
-              else if (state.filter === 'oilpaint') renderOilPaint(fxCtx);
-              else if (state.filter === 'duotone') renderDuotone(fxCtx);
-              else if (state.filter === 'crt') renderCRT(fxCtx);
-              else if (state.filter === 'blueprint') renderBlueprint(fxCtx);
-              else if (state.filter === 'matrix') renderMatrix(fxCtx);
+            const hq = state.handQuad;
+            const hqQuadVisible = state.regionMode === 'handquad' && !hq.snappedFull && hq.smoothCorners && (now - hq.lastSeenAt < 240);
 
+            if (state.filter === 'stringart') {
               if (state.regionMode === 'portal') {
-                outCtx.save(); outCtx.beginPath(); outCtx.arc(cx, cy, radius, 0, Math.PI * 2); outCtx.clip();
-                outCtx.drawImage(fxCanvas, 0, 0, W, H); outCtx.restore();
+                renderStringArt(outCtx, cx, cy, radius);
+              } else if (state.regionMode === 'handquad') {
+                if (hq.snappedFull) {
+                  renderStringArt(outCtx, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.52);
+                } else if (hqQuadVisible) {
+                  const pts = hq.smoothCorners;
+                  const qx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) * 0.25 * W;
+                  const qy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) * 0.25 * H;
+                  const qr = Math.max(80, Math.hypot((pts[1].x - pts[0].x) * W, (pts[2].y - pts[1].y) * H) * 0.62);
+                  outCtx.save();
+                  outCtx.beginPath();
+                  outCtx.moveTo(pts[0].x * W, pts[0].y * H);
+                  outCtx.lineTo(pts[1].x * W, pts[1].y * H);
+                  outCtx.lineTo(pts[2].x * W, pts[2].y * H);
+                  outCtx.lineTo(pts[3].x * W, pts[3].y * H);
+                  outCtx.closePath();
+                  outCtx.clip();
+                  renderStringArt(outCtx, qx, qy, qr);
+                  outCtx.restore();
+                }
               } else {
-                outCtx.drawImage(fxCanvas, 0, 0, W, H);
+                renderStringArt(outCtx, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.52);
               }
+            } else {
+              const needFx = state.regionMode !== 'handquad' || hq.snappedFull || hqQuadVisible || (now < hq.glitchUntil);
+              if (needFx) {
+                fxCtx.clearRect(0, 0, W, H);
+                if (state.filter === 'retro') renderRetroVHS(fxCtx, t);
+                else if (state.filter === '8bit') render8Bit(fxCtx);
+                else if (state.filter === 'minecraft') renderMinecraft(fxCtx);
+                else if (state.filter === 'ascii') renderASCII(fxCtx);
+                else if (state.filter === 'thermal') renderThermal(fxCtx);
+                else if (state.filter === 'comic') renderComic(fxCtx);
+                else if (state.filter === 'spiderverse') renderSpiderVerse(fxCtx);
+                else if (state.filter === 'glitch') renderGlitch(fxCtx, t);
+                else if (state.filter === 'sketch') renderSketch(fxCtx);
+                else if (state.filter === 'kaleido') renderKaleidoscope(fxCtx, t);
+                else if (state.filter === 'neon') renderNeonEdge(fxCtx);
+                else if (state.filter === 'popart') renderPopArt(fxCtx);
+                else if (state.filter === 'halftone') renderHalftone(fxCtx);
+                else if (state.filter === 'nightvision') renderNightVision(fxCtx);
+                else if (state.filter === 'oilpaint') renderOilPaint(fxCtx);
+                else if (state.filter === 'duotone') renderDuotone(fxCtx);
+                else if (state.filter === 'crt') renderCRT(fxCtx);
+                else if (state.filter === 'blueprint') renderBlueprint(fxCtx);
+                else if (state.filter === 'matrix') renderMatrix(fxCtx);
+
+                if (state.regionMode === 'portal') {
+                  outCtx.save(); outCtx.beginPath(); outCtx.arc(cx, cy, radius, 0, Math.PI * 2); outCtx.clip();
+                  outCtx.drawImage(fxCanvas, 0, 0, W, H); outCtx.restore();
+                } else if (state.regionMode === 'handquad') {
+                  if (hq.snappedFull) {
+                    outCtx.drawImage(fxCanvas, 0, 0, W, H);
+                  } else if (hqQuadVisible) {
+                    const pts = hq.smoothCorners;
+                    outCtx.save();
+                    outCtx.beginPath();
+                    outCtx.moveTo(pts[0].x * W, pts[0].y * H);
+                    outCtx.lineTo(pts[1].x * W, pts[1].y * H);
+                    outCtx.lineTo(pts[2].x * W, pts[2].y * H);
+                    outCtx.lineTo(pts[3].x * W, pts[3].y * H);
+                    outCtx.closePath();
+                    outCtx.clip();
+                    outCtx.drawImage(fxCanvas, 0, 0, W, H);
+                    outCtx.restore();
+                  }
+                } else {
+                  outCtx.drawImage(fxCanvas, 0, 0, W, H);
+                }
+              }
+            }
+
+            // Luminous Spider-Verse 4-corner rim & anchor glow when Hand Frame quad is active
+            if (hqQuadVisible) {
+              const pts = hq.smoothCorners;
+              const strokeQuad = (ox, oy, color, width, blur) => {
+                outCtx.save();
+                outCtx.beginPath();
+                outCtx.moveTo(pts[0].x * W + ox, pts[0].y * H + oy);
+                outCtx.lineTo(pts[1].x * W + ox, pts[1].y * H + oy);
+                outCtx.lineTo(pts[2].x * W + ox, pts[2].y * H + oy);
+                outCtx.lineTo(pts[3].x * W + ox, pts[3].y * H + oy);
+                outCtx.closePath();
+                outCtx.strokeStyle = color;
+                outCtx.lineWidth = width;
+                outCtx.lineJoin = 'round';
+                if (blur) { outCtx.shadowColor = color; outCtx.shadowBlur = blur; }
+                outCtx.stroke();
+                outCtx.restore();
+              };
+              strokeQuad(-2.5, -1.5, 'rgba(255, 42, 157, 0.85)', 4.5, 14);
+              strokeQuad(2.5, 1.5, 'rgba(0, 229, 255, 0.85)', 4.5, 14);
+              strokeQuad(0, 0, 'rgba(255, 255, 255, 0.96)', 2.4, 8);
+              outCtx.save();
+              for (let k = 0; k < 4; k++) {
+                outCtx.beginPath();
+                outCtx.arc(pts[k].x * W, pts[k].y * H, 4.5, 0, Math.PI * 2);
+                outCtx.fillStyle = '#ffffff';
+                outCtx.shadowColor = k % 2 === 0 ? '#ff2a9d' : '#00e5ff';
+                outCtx.shadowBlur = 10;
+                outCtx.fill();
+              }
+              outCtx.restore();
+            }
+
+            // Horizontal slice-glitch transition when snapping between Hand Frame and Full Frame
+            if (state.regionMode === 'handquad' && now < hq.glitchUntil) {
+              drawSliceGlitch(outCtx, state.filter === 'stringart' ? outputCanvas : fxCanvas, now, hq.glitchSeed);
             }
           }
 
@@ -2034,7 +2281,7 @@
           }
 
           // Hand Gesture inference on lightweight 320x180 canvas (9x less CPU/RAM than full 960x540!)
-          const gestInterval = state.turboMode ? 140 : (bridgeOn || liveOpen() ? 95 : 70);
+          const gestInterval = state.regionMode === 'handquad' ? (state.turboMode ? 95 : 50) : (state.turboMode ? 140 : (bridgeOn || liveOpen() ? 95 : 70));
           if (state.gesture.enabled && mpHands && !state.gesture.handsBusy && (now - state.gesture.lastDetectTime > gestInterval)) {
             state.gesture.handsBusy = true; state.gesture.lastDetectTime = now;
             handCtx.drawImage(srcCanvas, 0, 0, HAND_W, HAND_H);
@@ -2195,6 +2442,7 @@
         document.getElementById('fxToggleLabel').textContent = state.fxEnabled ? 'Effect On' : 'Effect Off';
 
         document.getElementById('regionPortalBtn').className = state.regionMode === 'portal' ? 'px-3 py-1 rounded-full text-xs font-bold bg-[#141412] text-[#faf7f2] transition' : 'px-3 py-1 rounded-full text-xs font-semibold text-[#57534a] hover:text-[#141412] transition';
+        document.getElementById('regionHandQuadBtn').className = state.regionMode === 'handquad' ? 'px-3 py-1 rounded-full text-xs font-bold bg-[#ff4b22] text-[#faf7f2] transition' : 'px-3 py-1 rounded-full text-xs font-semibold text-[#57534a] hover:text-[#141412] transition';
         document.getElementById('regionFullBtn').className = state.regionMode === 'full' ? 'px-3 py-1 rounded-full text-xs font-bold bg-[#141412] text-[#faf7f2] transition' : 'px-3 py-1 rounded-full text-xs font-semibold text-[#57534a] hover:text-[#141412] transition';
         document.getElementById('portalSizeWrap').classList.toggle('hidden', state.regionMode !== 'portal');
 
@@ -2252,8 +2500,16 @@
       document.getElementById('closeCloakPromptBtn').addEventListener('click', () => document.getElementById('cloakPromptModal').classList.add('hidden'));
 
       document.getElementById('fxToggleBtn').addEventListener('click', () => { state.fxEnabled = !state.fxEnabled; syncUI(); });
-      document.getElementById('regionPortalBtn').addEventListener('click', () => { state.regionMode = 'portal'; syncUI(); });
-      document.getElementById('regionFullBtn').addEventListener('click', () => { state.regionMode = 'full'; syncUI(); });
+      document.getElementById('regionPortalBtn').addEventListener('click', () => { state.regionMode = 'portal'; state.handQuad.snappedFull = false; syncUI(); });
+      document.getElementById('regionHandQuadBtn').addEventListener('click', () => {
+        state.regionMode = 'handquad';
+        state.handQuad.snappedFull = false;
+        state.handQuad.smoothCorners = null;
+        if (!state.gesture.enabled) setGestureEnabled(true);
+        syncUI();
+        showToast('Hand Frame — hold both hands up; spread wide for Full Frame');
+      });
+      document.getElementById('regionFullBtn').addEventListener('click', () => { state.regionMode = 'full'; state.handQuad.snappedFull = false; syncUI(); });
       document.getElementById('mirrorBtn').addEventListener('click', () => { state.mirror = !state.mirror; syncUI(); });
 
       function setGestureEnabled(on) {
@@ -2285,6 +2541,7 @@
       bindSlider('bpEdgeSlider', 'bpEdgeVal', '', (v) => state.params.bpEdge = v);
       bindSlider('matrixSizeSlider', 'matrixSizeVal', 'px', (v) => state.params.matrixSize = v);
       bindSlider('comicEdgeSlider', 'comicEdgeVal', '', (v) => state.params.comicEdge = v);
+      bindSlider('svEdgeSlider', 'svEdgeVal', '', (v) => state.params.svEdge = v);
       bindSlider('glitchAmtSlider', 'glitchAmtVal', '%', (v) => state.params.glitchAmt = v);
       bindSlider('sketchDarkSlider', 'sketchDarkVal', '', (v) => state.params.sketchDark = v);
       bindSlider('kaleidoWedgesSlider', 'kaleidoWedgesVal', '', (v) => state.params.kaleidoWedges = v);
@@ -2322,6 +2579,7 @@
       bindCheck('thermalHudToggle', (v) => state.params.thermalHud = v);
       bindCheck('nvScopeToggle', (v) => state.params.nvScope = v);
       bindCheck('comicDotsToggle', (v) => state.params.comicDots = v);
+      bindCheck('svDotsToggle', (v) => state.params.svDots = v);
       bindCheck('sketchInvertToggle', (v) => state.params.sketchInvert = v);
       bindCheck('kaleidoSpinToggle', (v) => state.params.kaleidoSpin = v);
       bindCheck('neonBloomToggle', (v) => state.params.neonBloom = v);

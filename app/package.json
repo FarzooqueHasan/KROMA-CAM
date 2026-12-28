@@ -1,7 +1,7 @@
 {
   "name": "kroma-cam",
   "productName": "KROMA CAM",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "KROMA CAM smart camera studio with built-in Windows 11 virtual camera by TheWhales India",
   "main": "main.js",
   "author": "TheWhales India",
